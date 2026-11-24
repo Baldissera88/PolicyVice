@@ -1,0 +1,28 @@
+{
+  "@odata.type": "#microsoft.graph.windows10CustomConfiguration",
+  "id": "11111111-aaaa-4bbb-8ccc-000000000004",
+  "displayName": "Windows - Custom Contoso",
+  "omaSettings": [
+    {
+      "@odata.type": "#microsoft.graph.omaSettingInteger",
+      "displayName": "Allow telemetry",
+      "omaUri": "./Device/Vendor/MSFT/Policy/Config/System/AllowTelemetry",
+      "value": 1,
+      "isEncrypted": false
+    },
+    {
+      "@odata.type": "#microsoft.graph.omaSettingString",
+      "displayName": "Home page",
+      "omaUri": "./User/Vendor/MSFT/Policy/Config/Browser/HomePages",
+      "value": "https://intranet.contoso.com",
+      "isEncrypted": false
+    },
+    {
+      "@odata.type": "#microsoft.graph.omaSettingString",
+      "displayName": "Secret",
+      "omaUri": "./Device/Vendor/MSFT/Policy/Config/Defender/AllowRealtimeMonitoring",
+      "value": "****",
+      "isEncrypted": true
+    }
+  ]
+}

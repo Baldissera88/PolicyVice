@@ -1,0 +1,17 @@
+{
+  "@odata.context": "x",
+  "id": "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+  "deviceName": "CONTOSO-LT0417",
+  "complianceState": "inGracePeriod",
+  "lastSyncDateTime": "2026-11-24T06:30:12Z",
+  "userPrincipalName": "anna@contoso.com",
+  "userDisplayName": "Anna Contoso",
+  "managementAgent": "configurationManagerClientMdm",
+  "managedDeviceOwnerType": "company",
+  "enrolledDateTime": "2025-03-02T09:00:00Z",
+  "osVersion": "10.0.26100.2314",
+  "operatingSystem": "Windows",
+  "manufacturer": "Contoso",
+  "model": "Contoso Book 14",
+  "azureADDeviceId": "5d0a6f3e-9b2c-4f1a-a8d4-0c6e7b9f2a33"
+}

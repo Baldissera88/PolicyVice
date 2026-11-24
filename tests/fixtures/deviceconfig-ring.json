@@ -1,0 +1,5 @@
+{
+  "@odata.type": "#microsoft.graph.windowsUpdateForBusinessConfiguration",
+  "id": "11111111-aaaa-4bbb-8ccc-000000000003",
+  "displayName": "Windows - Update ring Broad"
+}

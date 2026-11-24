@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>PolicyVice</displayName>
+  <description>Policy settings for PolicyVice, the policy inspector for Intune, MDM and Group Policy.</description>
+  <resources>
+    <stringTable>
+      <string id="PolicyVice">PolicyVice</string>
+      <string id="SUPPORTED_PolicyVice_2_0">PolicyVice 2.0.0 or later</string>
+      <string id="DisableUpdateCheck">Turn off the update check</string>
+      <string id="DisableUpdateCheck_Help">PolicyVice checks GitHub once a day for a newer version and shows an Update button when one is available. It sends nothing about the user or the device.
+
+If you enable this policy, PolicyVice does not check for updates, does not show the Update button, and does not install updates. Use this when you deploy PolicyVice with Intune or ConfigMgr.
+
+If you disable or do not configure this policy, users can turn the check on or off under Settings &gt; Updates. It is on by default.</string>
+      <string id="DisableUpdateInstall">Do not let users install updates from PolicyVice</string>
+      <string id="DisableUpdateInstall_Help">PolicyVice can download a new version from GitHub, check it against the release's SHA-256 checksums and install it. The MSI asks for administrator rights.
+
+If you enable this policy, PolicyVice does not show the Install button, and users cannot turn it on. The update check is not affected.
+
+If you disable or do not configure this policy, users can turn installing on under Settings &gt; Updates. It is off by default.</string>
+      <string id="DisableSignIn">Turn off the Microsoft Entra sign-in</string>
+      <string id="DisableSignIn_Help">PolicyVice can sign the user in to Microsoft Entra ID to read friendly names, the Intune profiles that apply to the device and Intune's view of the device from Microsoft Graph.
+
+If you enable this policy, PolicyVice shows no sign-in. It shows no names from Graph, no Intune profiles and no Intune device details. Everything it reads from the device itself still works.
+
+If you disable or do not configure this policy, users can sign in.</string>
+      <string id="StaySignedIn">Do not let users stay signed in</string>
+      <string id="StaySignedIn_Help">With Stay signed in, PolicyVice keeps the sign-in on the PC, encrypted for the user, and signs in again without a prompt at the next start.
+
+If you enable this policy, PolicyVice does not keep the sign-in. Stay signed in is off and hidden, and the user signs in again each time PolicyVice starts. The policy writes the value 0.
+
+If you disable or do not configure this policy, users choose in the account menu. It is off by default.</string>
+      <string id="ClientId">Application (client) ID for the sign-in</string>
+      <string id="ClientId_Help">PolicyVice signs in with the Microsoft Graph Command Line Tools app unless another app is set. If your tenant has its own app registration for PolicyVice, with the delegated Graph permissions that PolicyVice needs, write its application (client) ID here.
+
+If you enable this policy, PolicyVice uses this ID, and it overrides the one in Settings. The value is a GUID.
+
+If you disable or do not configure this policy, PolicyVice uses the ID in Settings, or the Microsoft Graph Command Line Tools app.</string>
+      <string id="DisableHistory">Do not keep a history of reads</string>
+      <string id="DisableHistory_Help">After each read of the device, PolicyVice saves a compressed copy under %LOCALAPPDATA%\PolicyVice\History for 30 days, so it can show what changed since last time.
+
+If you enable this policy, PolicyVice saves no history.
+
+If you disable or do not configure this policy, the history is kept. Users can delete the folder at any time.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="ClientId">
+        <textBox refId="ClientId">
+          <label>Application (client) ID:</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

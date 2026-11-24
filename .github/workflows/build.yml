@@ -31,7 +31,9 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends mono-devel wixl msitools
 
       - name: Build PolicyVice.exe and PolicyVice.msi
-        run: ./package.sh
+        run: |
+          chmod +x *.sh tests/*.sh winget/*.sh
+          ./package.sh
 
       - name: Run tests
         run: ./tests/run.sh

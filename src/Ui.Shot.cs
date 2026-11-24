@@ -1,0 +1,105 @@
+namespace PolicyVice
+{
+    using System;
+    using System.Drawing;
+    using System.Windows.Forms;
+
+    // Screenshots for the README and the release notes: PolicyVice.exe --demo --shot <file> [--size WxH] [--page <name>] [--select <text>] [--tab <n or id>]
+    // Pages: about, settings (--select picks the subject), help, help-problem, help-feature, help-author, update.
+    // Without --page the main window is shown, on the tab given. --select then picks a setting by name.
+    public sealed partial class MainForm
+    {
+        bool shotStarted;
+
+        // Waits for the first read, opens what was asked for, waits a moment and saves the picture.
+        void Shot()
+        {
+            if (shotStarted) return;
+            shotStarted = true;
+            StartOptions o = Program.Start;
+            if (!o.Size.IsEmpty)
+            {
+                ClientSize = o.Size;
+                // The window grew from the size it opened at, so it is put in the middle of the screen again.
+                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+                Location = new Point(wa.Left + Math.Max(0, (wa.Width - Width) / 2), wa.Top + Math.Max(0, (wa.Height - Height) / 2));
+            }
+            if (o.TabName != null) SelectTab(o.TabName);
+            else if (o.Tab >= 0) PickTab(o.Tab);
+            if (o.Select != null && o.Page == null)
+            {
+                if (o.Tab < 0 && o.TabName == null) SelectTab(IdSettings);
+                if (CurrentTab == IdSettings)
+                    foreach (PolicySetting p in settings.Rows)
+                        if ((p.DisplayName ?? "").IndexOf(o.Select, StringComparison.OrdinalIgnoreCase) >= 0 || (p.Name ?? "").IndexOf(o.Select, StringComparison.OrdinalIgnoreCase) >= 0) { settings.Select(p); break; }
+            }
+            Form page = null;
+            switch (o.Page)
+            {
+                case "about": page = new AboutDialog(theme); break;
+                case "settings":
+                    SettingsDialog.RememberPage = false;
+                    page = new SettingsDialog(theme, null, o.Select);
+                    break;
+                case "help-problem":
+                    ProblemDialog pd = new ProblemDialog(theme, MakeProblem());
+                    pd.Fill("The Source of a setting says Unmanaged, but Intune sets it.", "The Source to say Intune.", "Open the Settings tab, select the setting, read the Source.");
+                    page = pd;
+                    break;
+                case "help-feature":
+                    FeatureDialog fd = new FeatureDialog(theme);
+                    fd.Fill("Show which Intune profile sets a setting.", "Finding the profile means searching the portal by hand.", "Select a setting, read the profile name, open it in Intune.");
+                    page = fd;
+                    break;
+                case "help-author": page = new TellAuthorDialog(theme); break;
+                case "update": page = new UpdateDialog(theme, SampleRelease()); break;
+                case "help": HelpMenu(); break;
+            }
+            if (page != null)
+            {
+                page.StartPosition = FormStartPosition.Manual;
+                page.Location = new Point(Left + 40, Top + 40);
+                if (!o.Size.IsEmpty) page.Size = o.Size;
+                page.Show(this);
+            }
+            // Keep the pointer out of the picture, so nothing shows as hovered.
+            try { Cursor.Position = new Point(Screen.PrimaryScreen.Bounds.Right - 2, Screen.PrimaryScreen.Bounds.Bottom - 2); } catch (Exception) { }
+            System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+            t.Interval = 1500;
+            t.Tick += delegate
+            {
+                t.Stop();
+                try
+                {
+                    Rectangle b = (page != null ? page : (Form)this).Bounds;
+                    // The open menu may reach past the window.
+                    if (page == null && o.Page == "help" && helpMenu != null && helpMenu.Visible) b = Rectangle.Union(b, helpMenu.Bounds);
+                    if (!Screen.PrimaryScreen.Bounds.Contains(b)) Console.Error.WriteLine("The window (" + b.Width + "x" + b.Height + " at " + b.X + "," + b.Y + ") is bigger than the screen (" + Screen.PrimaryScreen.Bounds.Width + "x" + Screen.PrimaryScreen.Bounds.Height + "). Use a larger screen, such as: xvfb-run -a -s \"-screen 0 1920x1200x24\" mono PolicyVice.exe ...");
+                    using (Bitmap bmp = new Bitmap(b.Width, b.Height))
+                    {
+                        using (Graphics g = Graphics.FromImage(bmp)) g.CopyFromScreen(b.Location, Point.Empty, b.Size);
+                        bmp.Save(o.Shot, System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                catch (Exception ex) { Console.Error.WriteLine("Screenshot failed: " + ex.Message); }
+                Close();
+            };
+            t.Start();
+        }
+
+        // A made-up release, for the screenshot of the update page. Nothing is downloaded.
+        static UpdateInfo SampleRelease()
+        {
+            UpdateInfo r = new UpdateInfo();
+            r.Latest = "2.1.0";
+            r.Newer = true;
+            r.Url = Updater.ReleasesUrl;
+            r.MsiUrl = "https://github.com/" + Updater.Repo + "/releases/download/v2.1.0/" + Updater.MsiName;
+            r.ExeUrl = "https://github.com/" + Updater.Repo + "/releases/download/v2.1.0/" + Updater.ExeName;
+            r.SumsUrl = "https://github.com/" + Updater.Repo + "/releases/download/v2.1.0/" + Updater.SumsName;
+            r.CheckedUtc = DateTime.UtcNow;
+            r.Notes = "What's new\n• The Overview shows what changed since the last read.\n• Settings has a search.\n• Fixes for the Intune apps and scripts tab.";
+            return r;
+        }
+    }
+}

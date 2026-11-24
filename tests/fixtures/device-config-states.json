@@ -1,0 +1,25 @@
+{
+  "value": [
+    {
+      "id": "s1",
+      "displayName": "Windows - Update ring Broad",
+      "state": "compliant",
+      "platformType": "windows10AndLater",
+      "settingCount": 4,
+      "userPrincipalName": ""
+    },
+    {
+      "id": "s2",
+      "displayName": "Windows - Device restrictions",
+      "state": "conflict",
+      "platformType": "windows10AndLater",
+      "settingCount": 3,
+      "userPrincipalName": "anna@contoso.com"
+    },
+    {
+      "id": "s3",
+      "displayName": "Windows - Wi-Fi Contoso",
+      "state": "notApplicable"
+    }
+  ]
+}

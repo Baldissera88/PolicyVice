@@ -15,6 +15,11 @@ namespace PolicyVice.Tests
                 Console.WriteLine("FAIL: " + what);
             }
         }
+
+        public static void Equal(object expected, object actual, string what)
+        {
+            Check(Equals(expected, actual), what + ": expected " + (expected ?? "null") + ", got " + (actual ?? "null"));
+        }
     }
 
     public static class Program
@@ -28,6 +33,14 @@ namespace PolicyVice.Tests
             EnrichTests.Run();
             ReviewTests.Run();
             NamesTests.Run();
+            IntuneTests.Run();
+            HistoryTests.Run();
+            UpdaterTests.Run();
+            ThemeTests.Run();
+            FeedbackTests.Run();
+            SettingsTests.Run();
+            GovernanceTests.Run();
+            OverviewTests.Run();
             Console.WriteLine(T.Passed + " passed, " + T.Failed + " failed");
             return T.Failed == 0 ? 0 : 1;
         }

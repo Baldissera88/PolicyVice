@@ -7,10 +7,21 @@ namespace PolicyVice
     using System.Runtime.InteropServices;
     using System.Windows.Forms;
 
+    // What a screenshot run asks for: --shot <file>, --page <name>, --size <W>x<H>, --select <text> and --tab <n or name>.
+    public sealed class StartOptions
+    {
+        public string Shot, Page, Select, TabName;
+        public int Tab = -1;
+        public System.Drawing.Size Size;
+    }
+
     public static class Program
     {
-        public const string Developer = "Daniel L. Baldissera";
-        public const string BuildDate = "9 November 2026";
+        public const string Developer = AppInfo.Developer;
+        public const string BuildDate = "25 November 2026";
+        public static readonly StartOptions Start = new StartOptions();
+        // A theme given with --theme for this run only, or null.
+        public static string ThemeOverride;
 
         [DllImport("kernel32.dll")]
         static extern bool AttachConsole(int pid);
@@ -20,11 +31,7 @@ namespace PolicyVice
 
         public static string Version
         {
-            get
-            {
-                object[] a = typeof(Program).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false);
-                return a.Length > 0 ? ((System.Reflection.AssemblyInformationalVersionAttribute)a[0]).InformationalVersion : typeof(Program).Assembly.GetName().Version.ToString();
-            }
+            get { return AppInfo.Version; }
         }
 
         public static string Location
@@ -185,7 +192,58 @@ namespace PolicyVice
         [STAThread]
         public static int Main(string[] args)
         {
-            if (args != null && args.Length > 0 && (args[0].StartsWith("/") || args[0].StartsWith("-")) && !IsDemo(args[0]))
+            args = args ?? new string[0];
+            // --theme <name> sets the theme for this run only. --shot, --page, --size, --select and --tab are for screenshots.
+            {
+                List<string> rest = new List<string>();
+                for (int i = 0; i < args.Length; i++)
+                {
+                    string low = args[i].ToLowerInvariant();
+                    if ((low == "--theme" || low == "/theme") && i + 1 < args.Length)
+                    {
+                        string want = args[++i];
+                        if (Palettes.Find(want) != null || string.Equals(want, "system", StringComparison.OrdinalIgnoreCase)) ThemeOverride = want;
+                    }
+                    else if (low == "--shot" && i + 1 < args.Length) Start.Shot = args[++i];
+                    else if (low == "--page" && i + 1 < args.Length) Start.Page = args[++i];
+                    else if (low == "--select" && i + 1 < args.Length) Start.Select = args[++i];
+                    else if (low == "--tab" && i + 1 < args.Length)
+                    {
+                        string t = args[++i];
+                        if (!int.TryParse(t, out Start.Tab)) Start.TabName = t;
+                    }
+                    else if (low == "--size" && i + 1 < args.Length)
+                    {
+                        string[] wh = args[++i].ToLowerInvariant().Split('x');
+                        int w, h;
+                        if (wh.Length == 2 && int.TryParse(wh[0], out w) && int.TryParse(wh[1], out h)) Start.Size = new System.Drawing.Size(w, h);
+                    }
+                    else rest.Add(args[i]);
+                }
+                args = rest.ToArray();
+            }
+            // A screenshot run saves nothing to the registry.
+            if (Start.Shot != null) Prefs.ReadOnly = true;
+            if (UpdateJob.Is(args))
+            {
+                // The helper of an update: PolicyVice has closed, or is about to.
+                try { SetProcessDPIAware(); } catch (Exception) { }
+                try
+                {
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                }
+                catch (InvalidOperationException) { }
+                try
+                {
+                    using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Dpi.Scale = Math.Max(1f, g.DpiX / 96f);
+                }
+                catch (Exception) { }
+                UpdateJob job = new UpdateJob(args);
+                Application.Run(new UpdateWindow(job));
+                return job.Result;
+            }
+            if (args.Length > 0 && (args[0].StartsWith("/") || args[0].StartsWith("-")) && !IsDemo(args[0]))
             {
                 try { AttachConsole(-1); } catch (Exception) { }
                 Console.WriteLine();
@@ -218,7 +276,7 @@ namespace PolicyVice
             };
             string open = null;
             bool demo = false;
-            foreach (string a in args ?? new string[0])
+            foreach (string a in args)
             {
                 if (IsDemo(a)) demo = true;
                 else if (a.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) open = a;
@@ -239,25 +297,50 @@ namespace PolicyVice
     // Command line use, for scripts and Intune remediations.
     public static class Cli
     {
+        public static readonly string[][] Help =
+        {
+            new string[] { "PolicyVice.exe", "Open the window" },
+            new string[] { "PolicyVice.exe <snapshot.json>", "Open a saved snapshot" },
+            new string[] { "/snapshot <file.json>", "Save a snapshot of this device" },
+            new string[] { "/report <file.html>", "Save an HTML report of this device" },
+            new string[] { "/csv <file.csv>", "Save all settings as CSV" },
+            new string[] { "/diff <a.json> <b.json>", "Compare two snapshots. Add /out <file.html> for a report" },
+            new string[] { "/days <n>", "Days of MDM events to read (default 7)" },
+            new string[] { "/checkupdate", "Ask GitHub if there is a newer PolicyVice" },
+            new string[] { "--demo", "Open the window with sample data" },
+            new string[] { "--theme <name>", "Use a theme for this run: System, Light, Dark, Vice, Terminal, Amber or Synthwave" },
+        };
+
         public static void Usage()
         {
             Console.WriteLine("PolicyVice " + Program.Version + " - policy inspector for Intune, MDM and Group Policy");
             Console.WriteLine();
-            Console.WriteLine("  PolicyVice.exe                         Open the window");
-            Console.WriteLine("  PolicyVice.exe <snapshot.json>         Open a saved snapshot");
-            Console.WriteLine("  PolicyVice.exe /snapshot <file.json>   Save a snapshot of this device");
-            Console.WriteLine("  PolicyVice.exe /report <file.html>     Save an HTML report of this device");
-            Console.WriteLine("  PolicyVice.exe /csv <file.csv>         Save all settings as CSV");
-            Console.WriteLine("  PolicyVice.exe /diff <a.json> <b.json> [/out <file.html>]");
-            Console.WriteLine("                                         Compare two snapshots");
-            Console.WriteLine("  /days <n>                              Days of MDM events to read (default 7)");
+            foreach (string[] h in Help) Console.WriteLine("  " + h[0].PadRight(32) + h[1]);
             Console.WriteLine();
             Console.WriteLine("Exit codes: 0 done, 1 error, 2 findings were found (for /snapshot, /report and /csv)");
+        }
+
+        static int CheckUpdate()
+        {
+            UpdateInfo r = Updater.Check();
+            if (r.Error != null)
+            {
+                Console.WriteLine(r.Error);
+                return 1;
+            }
+            if (r.Newer)
+            {
+                Console.WriteLine("PolicyVice " + r.Latest + " is available. You have " + Program.Version + ".");
+                Console.WriteLine(r.Url);
+            }
+            else Console.WriteLine("PolicyVice " + Program.Version + " is up to date.");
+            return 0;
         }
 
         public static int Run(string[] args)
         {
             string snapshot = null, report = null, csv = null, out_ = null;
+            bool checkUpdate = false;
             List<string> diff = new List<string>();
             int days = 7;
             try
@@ -272,6 +355,7 @@ namespace PolicyVice
                         case "csv": csv = Next(args, ref i); break;
                         case "out": out_ = Next(args, ref i); break;
                         case "days": days = int.Parse(Next(args, ref i)); break;
+                        case "checkupdate": checkUpdate = true; break;
                         case "diff": diff.Add(Next(args, ref i)); diff.Add(Next(args, ref i)); break;
                         case "?":
                         case "h":
@@ -279,6 +363,7 @@ namespace PolicyVice
                         default: throw new ArgumentException("Unknown option: " + args[i]);
                     }
                 }
+                if (checkUpdate) return CheckUpdate();
                 if (diff.Count == 2)
                 {
                     Snapshot a = Snapshot.Load(diff[0]), b = Snapshot.Load(diff[1]);

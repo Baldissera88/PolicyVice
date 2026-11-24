@@ -31,6 +31,8 @@ namespace PolicyVice
         public const string Unmanaged = "Unmanaged";
         // Group Policy in an area that MDM also configures, without an exact match. Shown, not counted.
         public const string Overlap = "Overlap";
+        // Two or more Intune profiles set the same setting. Added by ProfileMatcher.AddSetTwiceFindings, not counted by the overview.
+        public const string SetTwice = "Set twice";
     }
 
     [DataContract]
@@ -110,6 +112,9 @@ namespace PolicyVice
         [DataMember] public string PolicyKey;
 
         [DataMember] public string UserName;
+
+        // The Intune profiles that set this setting, from Microsoft Graph. Null or empty when not read or none found.
+        [DataMember] public List<ProfileRef> Profiles = new List<ProfileRef>();
 
         // The value with its documented meaning, such as "1 (Allowed)". ADMX-backed values are shown in words only.
         public string DisplayValue
@@ -215,6 +220,12 @@ namespace PolicyVice
         [DataMember] public DeviceInfo Device = new DeviceInfo();
         [DataMember] public List<ImeItem> Intune = new List<ImeItem>();
         [DataMember] public List<string> Notes = new List<string>();
+        // Intune's view of this device and its profiles, from Microsoft Graph. Empty until the user signs in.
+        [DataMember] public List<IntuneProfile> IntuneProfiles = new List<IntuneProfile>();
+        [DataMember] public IntuneDeviceInfo IntuneDevice;
+        // When the Intune data was read, UTC. Older than TakenUtc when it comes from the saved copy.
+        [DataMember] public DateTime IntuneReadUtc;
+        [DataMember] public List<string> IntuneProblems = new List<string>();
 
         public int Count(string kind)
         {
@@ -248,17 +259,29 @@ namespace PolicyVice
 
         public void Save(string path)
         {
-            DataContractJsonSerializer ser = new DataContractJsonSerializer(typeof(Snapshot), Json.Settings());
             using (FileStream fs = File.Create(path))
             {
-                ser.WriteObject(fs, this);
+                Save(fs);
             }
+        }
+
+        public void Save(Stream stream)
+        {
+            DataContractJsonSerializer ser = new DataContractJsonSerializer(typeof(Snapshot), Json.Settings());
+            ser.WriteObject(stream, this);
         }
 
         public static Snapshot Load(string path)
         {
-            DataContractJsonSerializer ser = new DataContractJsonSerializer(typeof(Snapshot), Json.Settings());
             using (FileStream fs = File.OpenRead(path))
+            {
+                return Load(fs);
+            }
+        }
+
+        public static Snapshot Load(Stream fs)
+        {
+            DataContractJsonSerializer ser = new DataContractJsonSerializer(typeof(Snapshot), Json.Settings());
             {
                 Snapshot s = ser.ReadObject(fs) as Snapshot;
                 if (s == null || s.Tool != "PolicyVice") throw new InvalidDataException("This is not a PolicyVice snapshot.");
@@ -272,8 +295,11 @@ namespace PolicyVice
                 if (s.Device.Items == null) s.Device.Items = new List<InfoItem>();
                 if (s.Intune == null) s.Intune = new List<ImeItem>();
                 if (s.Notes == null) s.Notes = new List<string>();
+                if (s.IntuneProfiles == null) s.IntuneProfiles = new List<IntuneProfile>();
+                if (s.IntuneProblems == null) s.IntuneProblems = new List<string>();
                 foreach (PolicySetting p in s.Settings)
                 {
+                    if (p.Profiles == null) p.Profiles = new List<ProfileRef>();
                     if (p.Findings == null) p.Findings = new List<Finding>();
                     if (p.Contributions == null) p.Contributions = new List<Contribution>();
                 }

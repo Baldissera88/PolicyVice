@@ -254,6 +254,63 @@ namespace PolicyVice
             return b.ToString();
         }
 
+        // Looks a setting up by words: name, area, CSP URI, Group Policy name, Group Policy path or description. Best matches first:
+        // exact name, name starts with the words, name contains them, Group Policy name, area or URI, description.
+        // Every word must be found (in any order) in the same field. At most max results; ties keep the catalog order.
+        public List<CspEntry> Search(string query, int max)
+        {
+            List<CspEntry> found = new List<CspEntry>();
+            if (string.IsNullOrEmpty(query) || max <= 0) return found;
+            string q = query.Trim().ToLowerInvariant();
+            if (q.Length == 0) return found;
+            string[] words = q.Split(new char[] { ' ', '\t', '/', '_', '.' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0) return found;
+            string flat = q.Replace(" ", "").Replace("_", "");
+            // A CSP URI such as ./Device/Vendor/MSFT/Policy/Config/Defender/AllowRealtimeMonitoring.
+            string scope;
+            string uriKey = ProfileMatcher.UriKey(q, out scope);
+            if (uriKey != null && !uriKey.StartsWith("policy/config/", StringComparison.Ordinal)) uriKey = null;
+            List<KeyValuePair<int, int>> scored = new List<KeyValuePair<int, int>>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                int score = Score(list[i], q, flat, words, uriKey);
+                if (score > 0) scored.Add(new KeyValuePair<int, int>(score, i));
+            }
+            scored.Sort(delegate (KeyValuePair<int, int> a, KeyValuePair<int, int> b)
+            {
+                int c = b.Key.CompareTo(a.Key);
+                return c != 0 ? c : a.Value.CompareTo(b.Value);
+            });
+            for (int i = 0; i < scored.Count && found.Count < max; i++) found.Add(list[scored[i].Value]);
+            return found;
+        }
+
+        static int Score(CspEntry e, string q, string flat, string[] words, string uriKey)
+        {
+            string name = e.Name.ToLowerInvariant();
+            string nameFlat = name.Replace("_", "");
+            string area = e.Area.ToLowerInvariant();
+            if (name == q || nameFlat == flat || (area + "/" + name) == q) return 100;
+            if (uriKey != null && e.Uri.ToLowerInvariant() == uriKey) return 100;
+            if (nameFlat.StartsWith(flat, StringComparison.Ordinal)) return 80;
+            if (nameFlat.IndexOf(flat, StringComparison.Ordinal) >= 0) return 70;
+            if (AllIn(words, name)) return 60;
+            if (e.FriendlyName != null && AllIn(words, e.FriendlyName.ToLowerInvariant())) return 55;
+            string gp = ((e.GpPath ?? "") + " " + (e.AdmxPolicy ?? "")).ToLowerInvariant();
+            if (e.AdmxPolicy != null && e.AdmxPolicy.ToLowerInvariant().Replace("_", "") == flat) return 52;
+            if (AllIn(words, gp.Trim())) return 50;
+            if (AllIn(words, area + " " + name)) return 40;
+            if (e.Description != null && AllIn(words, e.Description.ToLowerInvariant())) return 20;
+            return 0;
+        }
+
+        static bool AllIn(string[] words, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            foreach (string w in words) if (text.IndexOf(w, StringComparison.Ordinal) < 0) return false;
+            return true;
+        }
+
         public CspEntry Find(string area, string name)
         {
             CspEntry e;

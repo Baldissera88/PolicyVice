@@ -1,0 +1,30 @@
+{
+  "value": [
+    {
+      "id": "11111111-aaaa-4bbb-8ccc-000000000001",
+      "name": "Windows - Defender baseline",
+      "templateReference": {
+        "templateId": "",
+        "templateFamily": "none"
+      }
+    },
+    {
+      "id": "11111111-aaaa-4bbb-8ccc-000000000002",
+      "name": "Windows - OneDrive",
+      "templateReference": {
+        "templateFamily": "none"
+      }
+    },
+    {
+      "id": "11111111-aaaa-4bbb-8ccc-000000000007",
+      "name": "Windows - Kiosk (not for this device)"
+    },
+    {
+      "id": "99999999-aaaa-4bbb-8ccc-000000000009",
+      "name": "Windows - Firewall",
+      "templateReference": {
+        "templateFamily": "endpointSecurityFirewall"
+      }
+    }
+  ]
+}

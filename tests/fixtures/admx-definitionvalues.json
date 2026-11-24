@@ -1,0 +1,25 @@
+{
+  "value": [
+    {
+      "id": "aa",
+      "enabled": true,
+      "definition": {
+        "id": "d1",
+        "displayName": "Allow users to sign in to Edge",
+        "categoryPath": "\\Microsoft Edge",
+        "classType": "machine",
+        "policyType": "admxBacked"
+      }
+    },
+    {
+      "id": "bb",
+      "enabled": false,
+      "definition": {
+        "id": "d2",
+        "displayName": "Show Home button",
+        "categoryPath": "\\Microsoft Edge",
+        "classType": "user"
+      }
+    }
+  ]
+}

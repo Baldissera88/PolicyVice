@@ -1,0 +1,47 @@
+{
+  "TotalRowCount": 0,
+  "Schema": [
+    {
+      "Column": "IntuneDeviceId",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "PolicyBaseTypeName",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "PolicyId",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "PolicyStatus",
+      "PropertyType": "Int32"
+    },
+    {
+      "Column": "UPN",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "UserId",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "PspdpuLastModifiedTimeUtc",
+      "PropertyType": "DateTime"
+    },
+    {
+      "Column": "PolicyName",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "UnifiedPolicyType",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "UnifiedPolicyType_loc",
+      "PropertyType": "String"
+    }
+  ],
+  "Values": [],
+  "SessionId": ""
+}

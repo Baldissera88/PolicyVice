@@ -1,0 +1,259 @@
+namespace PolicyVice
+{
+    using System;
+    using System.Collections.Generic;
+
+    // Where settings are kept, so tests can use memory instead of HKCU\Software\PolicyVice.
+    public interface ISettingStore
+    {
+        string Get(string name);
+        // A null value removes the setting, so its default applies again.
+        void Set(string name, string value);
+    }
+
+    public sealed class MemorySettingStore : ISettingStore
+    {
+        public readonly Dictionary<string, string> Values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        public string Get(string name)
+        {
+            string v;
+            return Values.TryGetValue(name, out v) ? v : null;
+        }
+
+        public void Set(string name, string value)
+        {
+            if (value == null) Values.Remove(name);
+            else Values[name] = value;
+        }
+    }
+
+    // One subject of the Settings window.
+    public sealed class SettingPage
+    {
+        public string Id, Title, Summary;
+    }
+
+    // One setting as Settings shows and finds it.
+    public sealed class SettingDef
+    {
+        public string Id, Page, Title, Summary, More, Keywords;
+        // The title of the row when another part of PolicyVice makes the row, such as Your storage or Updates.
+        public string Row;
+        // The values under HKCU\Software\PolicyVice and what each is when nothing is saved. Only settings with
+        // defaults get the changed mark and are reset. Customers, sign-ins and Your storage have none.
+        public string[] Keys = new string[0];
+        public string[] Defaults = new string[0];
+
+        public bool Resettable
+        {
+            get { return Keys.Length > 0 && Defaults.Length == Keys.Length; }
+        }
+
+        public bool Changed(ISettingStore s)
+        {
+            if (!Resettable || s == null) return false;
+            for (int i = 0; i < Keys.Length; i++)
+            {
+                if (!Same(s.Get(Keys[i]), Defaults[i])) return true;
+            }
+            return false;
+        }
+
+        // Removes the saved values, so the defaults apply again.
+        public int Reset(ISettingStore s)
+        {
+            if (!Resettable || s == null) return 0;
+            int n = 0;
+            foreach (string k in Keys)
+            {
+                if (s.Get(k) == null) continue;
+                s.Set(k, null);
+                n++;
+            }
+            return n;
+        }
+
+        // Nothing saved is the default. Yes and no are kept as 1 and 0, and some older values as true and false.
+        static bool Same(string value, string fallback)
+        {
+            if (value == null) return true;
+            string v = value.Trim();
+            if (fallback == "1" || fallback == "0")
+            {
+                bool on = v == "1" || string.Equals(v, "true", StringComparison.OrdinalIgnoreCase);
+                bool off = v == "0" || string.Equals(v, "false", StringComparison.OrdinalIgnoreCase);
+                if (on || off) return on == (fallback == "1");
+            }
+            return string.Equals(v, fallback, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    // The subjects of the Settings window and every setting on them, in the order they are shown.
+    public static class SettingsCatalog
+    {
+        public const string General = "general", Reading = "reading", Names = "names", Updates = "updates", LogVice = "logvice",
+            Data = "data", Needs = "needs";
+
+        // The subject Settings opened on last.
+        public const string LastPagePref = "SettingsPage";
+
+        public static readonly SettingPage[] Pages =
+        {
+            P(General, "General", "The theme and where PolicyVice opens."),
+            P(Reading, "Reading", "How much of the MDM event log PolicyVice reads, and what Watch does after a sync."),
+            P(Names, "Names and sign-in", "The sign-in to Intune that gives apps, scripts and remediations their names."),
+            P(Updates, "Updates", "The version you have and the newest on GitHub."),
+            P(LogVice, "LogVice", "Where LogVice is, for the Open in LogVice buttons."),
+            P(Data, "Data and privacy", "What PolicyVice keeps on this PC and what it sends."),
+            P(Needs, "What you need", "The rights PolicyVice uses, and what each is used for."),
+        };
+
+        public static readonly SettingDef[] All =
+        {
+            D("theme", General, "Theme", "The colours of PolicyVice.",
+                "Vice is the default. System follows the Windows app mode. Terminal and Amber have square corners and show numbers in a monospace font. The same themes as LogVice, PxeVice and TrackVice.",
+                "appearance colour color dark light vice terminal amber synthwave", "Theme", Palettes.Default),
+            D("openoverview", General, "Open on the Overview", "PolicyVice opens on the Overview. Turn it off to open on the Settings tab.", null, "start open first tab home", "OpenOnOverview", "1"),
+
+            D("eventdays", Reading, "Days of MDM events", "How many days of errors and warnings to read from the DeviceManagement Admin event log, from 1 to 90.", "Applies the next time the device is read.", "event log days errors history admin", "EventDays", "7"),
+            D("watchaftersync", Reading, "Start Watch after Sync", "Turn on Watch when a sync starts, so every policy change it brings is recorded on the Changes tab with the MDM events around it.", null, "watch changes mdm sync", "WatchAfterSync", "1"),
+            D("adminrights", Reading, "Administrator rights", "Some keys, Resultant Set of Policy and Sync need administrator rights. Without them more owners show as Unknown.", null, "elevated admin uac restart rsop"),
+
+            D("clientid", Names, "Client ID", "The app registration that Get names from Intune signs in with. Empty uses Microsoft Graph Command Line Tools.",
+                "Your own app needs the delegated permissions DeviceManagementApps.Read.All, DeviceManagementScripts.Read.All and DeviceManagementConfiguration.Read.All, and public client flows turned on. An administrator can set the client ID for everyone with the policy value ClientId, which takes the place of this one.",
+                "entra app registration application graph tenant sign in", "GraphClientId", null),
+            D("savednames", Names, "Saved names", "Names of apps and scripts for this tenant, kept so they show next time without signing in.", null, "cache forget delete names intune"),
+            D("signinpolicy", Names, "Set by your organization", "Rules your administrator set for sign-in.", null, "policy gpo disablesignin staysignedin clientid"),
+
+            D("updatecheck", Updates, "Check for updates", "Once a day when PolicyVice opens, it asks GitHub for the latest release.", "Nothing about you or this device is sent. Administrators can turn it off for everyone with the DWORD DisableUpdateCheck = 1 under HKLM\\SOFTWARE\\Policies\\PolicyVice.", "github version release", "UpdateCheck", "1"),
+            D("updateinstall", Updates, "Install updates from PolicyVice", "Shows an Install button for a new version.", "PolicyVice downloads the MSI (or the exe when it is not installed), checks it against SHA256SUMS.txt, closes, installs and opens again. The MSI asks for administrator rights. The DWORD DisableUpdateInstall = 1 under the same key turns it off for everyone.", "github download msi", "UpdateInstall", "0"),
+            D("version", Updates, "Version", "The version you have and when PolicyVice last asked GitHub.", null, "check now about"),
+
+            D("logvice", LogVice, "LogVice", "Where LogVice is.", null, "log viewer browse locate", "LogVicePath", null),
+
+            D("settingsfile", Data, "Where settings are stored", "In the registry, for your Windows user only.", null, "registry hkcu"),
+            D("namecachefile", Data, "Saved names", "Names of Intune apps and scripts, one file for each tenant.", null, "cache folder localappdata"),
+            D("snapshots", Data, "Snapshots and reports", "Only where you save them. PolicyVice remembers the last folder.", null, "folder export json html csv", "SnapshotFolder", null),
+            D("nothingsent", Data, "What PolicyVice sends", "Nothing by itself. Only the update check (a request to GitHub) and Get names from Intune (Microsoft Graph, read-only) leave this PC.", "Report a problem and Suggest a feature open your browser or mail program with text you can read first. Nothing is sent until you send it.", "privacy telemetry network github graph"),
+
+            D("needspolicy", Needs, "Reading policy", "Any user can read the MDM policy, Group Policy values and the policy registry that the account may open.", "Administrator rights add the keys that only administrators can open, Resultant Set of Policy and the ingested ADMX folder.", "rights permissions registry rsop"),
+            D("needssync", Needs, "Sync", "Administrator rights, because Windows runs the MDM sync tasks as SYSTEM.", "The same as Sync under Settings > Accounts > Access work or school, but it also works when that page is not reachable.", "rights administrator mdm scheduled task"),
+            D("needsnames", Needs, "Names from Intune", "An Entra ID account that may read apps, scripts and configuration in Intune, such as Intune read-only operator or Global Reader.", "PolicyVice asks for read-only delegated permissions. Your administrator may have to approve the app once for the tenant.", "graph permissions role consent sign in"),
+            D("needsinstall", Needs, "Installing updates", "The MSI asks for administrator rights. The exe replaces itself, so it needs write access to its folder.", null, "rights msi update"),
+        };
+
+        static SettingPage P(string id, string title, string summary)
+        {
+            SettingPage p = new SettingPage();
+            p.Id = id;
+            p.Title = title;
+            p.Summary = summary;
+            return p;
+        }
+
+        // keyDefault holds pairs of a key and its default. A null default means the value has none, so it is not reset.
+        static SettingDef D(string id, string page, string title, string summary, string more, string keywords, params string[] keyDefault)
+        {
+            SettingDef d = new SettingDef();
+            d.Id = id;
+            d.Page = page;
+            d.Title = title;
+            d.Summary = summary;
+            d.More = more;
+            d.Keywords = keywords;
+            List<string> keys = new List<string>(), defaults = new List<string>();
+            for (int i = 0; i + 1 < keyDefault.Length; i += 2)
+            {
+                keys.Add(keyDefault[i]);
+                if (keyDefault[i + 1] != null) defaults.Add(keyDefault[i + 1]);
+            }
+            d.Keys = keys.ToArray();
+            d.Defaults = defaults.ToArray();
+            return d;
+        }
+
+        static SettingDef Row(SettingDef d, string row)
+        {
+            d.Row = row;
+            return d;
+        }
+
+        public static SettingPage Page(string id)
+        {
+            foreach (SettingPage p in Pages) if (string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)) return p;
+            return null;
+        }
+
+        public static SettingDef Find(string id)
+        {
+            foreach (SettingDef d in All) if (d.Id == id) return d;
+            return null;
+        }
+
+        public static List<SettingDef> On(string page)
+        {
+            List<SettingDef> l = new List<SettingDef>();
+            foreach (SettingDef d in All) if (d.Page == page) l.Add(d);
+            return l;
+        }
+
+        // The saved subject, or General when none is saved or it is not known any more.
+        public static string Remembered(string stored)
+        {
+            SettingPage p = Page(stored);
+            return p != null ? p.Id : General;
+        }
+
+        public static bool Resettable(string page)
+        {
+            foreach (SettingDef d in On(page)) if (d.Resettable) return true;
+            return false;
+        }
+
+        public static List<SettingDef> ChangedOn(string page, ISettingStore s)
+        {
+            List<SettingDef> l = new List<SettingDef>();
+            foreach (SettingDef d in On(page)) if (d.Changed(s)) l.Add(d);
+            return l;
+        }
+
+        // Puts back the defaults of one subject. Returns how many saved values were removed.
+        public static int Reset(string page, ISettingStore s)
+        {
+            int n = 0;
+            foreach (SettingDef d in On(page)) n += d.Reset(s);
+            return n;
+        }
+
+        // Settings whose name, description or subject has every word of the text. Names that match come first.
+        public static List<SettingDef> Search(string text)
+        {
+            List<SettingDef> hits = new List<SettingDef>();
+            string q = (text ?? "").Trim().ToLowerInvariant();
+            if (q.Length == 0) return hits;
+            string[] words = q.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            List<int> ranks = new List<int>();
+            foreach (SettingDef d in All)
+            {
+                string title = d.Title.ToLowerInvariant();
+                SettingPage p = Page(d.Page);
+                string all = title + " " + (d.Summary ?? "") + " " + (d.More ?? "") + " " + (d.Keywords ?? "") + " " + (p != null ? p.Title : "");
+                all = all.ToLowerInvariant();
+                bool every = true, inTitle = true;
+                foreach (string w in words)
+                {
+                    if (all.IndexOf(w, StringComparison.Ordinal) < 0) every = false;
+                    if (title.IndexOf(w, StringComparison.Ordinal) < 0) inTitle = false;
+                }
+                if (!every) continue;
+                int rank = title == q ? 0 : title.StartsWith(q, StringComparison.Ordinal) ? 1 : inTitle ? 2 : 3;
+                int at = 0;
+                while (at < hits.Count && ranks[at] <= rank) at++;
+                hits.Insert(at, d);
+                ranks.Insert(at, rank);
+            }
+            return hits;
+        }
+    }
+}

@@ -151,6 +151,12 @@ namespace PolicyVice
     {
         public static GraphicsPath Round(RectangleF r, float rad)
         {
+            return Fixed(r, rad * Theme.CornerScale);
+        }
+
+        // A rounded rectangle whatever the theme.
+        public static GraphicsPath Fixed(RectangleF r, float rad)
+        {
             GraphicsPath p = new GraphicsPath();
             float d = rad * 2;
             if (d <= 0 || r.Width < d || r.Height < d)
@@ -195,6 +201,7 @@ namespace PolicyVice
         public virtual void ApplyTheme(Theme t)
         {
             T = t;
+            Theme.CornerScale = t.Corners;
             Invalidate();
         }
 
@@ -219,6 +226,11 @@ namespace PolicyVice
             Height = Dpi.S(32);
             TabStop = true;
             AutoWidth();
+        }
+
+        public void PerformClick()
+        {
+            OnClick(EventArgs.Empty);
         }
 
         public void AutoWidth()
@@ -298,8 +310,12 @@ namespace PolicyVice
             Label = label;
             Tone = tone;
             Cursor = Cursors.Hand;
-            Size = new Size(Math.Max(Dpi.S(124), TextRenderer.MeasureText(label, Fonts.Small).Width + Dpi.S(30)), Dpi.S(58));
+            NaturalWidth = Math.Max(Dpi.S(124), TextRenderer.MeasureText(label, Fonts.Small).Width + Dpi.S(30));
+            Size = new Size(NaturalWidth, Dpi.S(58));
         }
+
+        // The width that fits the whole label. A narrow window makes the chip narrower.
+        public readonly int NaturalWidth;
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -312,7 +328,7 @@ namespace PolicyVice
             if (Count > 0 && Tone == 2) num = T.ErrFg;
             if (Count > 0 && Tone == 1) num = T.WarnFg;
             int pad = Dpi.S(12);
-            TextRenderer.DrawText(g, Count.ToString(), Fonts.Title, new Rectangle(pad, Dpi.S(6), Width - pad, Dpi.S(28)), num, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, Count.ToString(), T.Num(Fonts.Title), new Rectangle(pad, Dpi.S(6), Width - pad, Dpi.S(28)), num, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, Label, Fonts.Small, new Rectangle(pad, Dpi.S(34), Width - pad, Dpi.S(18)), T.Text3, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
         }
     }
@@ -323,6 +339,9 @@ namespace PolicyVice
         readonly List<Rectangle> hits = new List<Rectangle>();
         int selected, hot = -1;
         public event EventHandler SelectedChanged;
+        // Gives a shorter name for a tab, used when the tabs do not fit in the window. When even the short names do not fit, the
+        // strip scrolls to keep the selected tab in view.
+        public Func<string, string> Short;
 
         public TabStrip()
         {
@@ -358,27 +377,56 @@ namespace PolicyVice
             }
         }
 
+        int Total(bool compact, int pad)
+        {
+            int total = Dpi.S(16);
+            for (int i = 0; i < tabs.Count; i++) total += TextRenderer.MeasureText(TabName(i, compact), i == selected ? Fonts.UiSemibold : Fonts.Ui).Width + pad + Dpi.S(4);
+            return total;
+        }
+
+        string TabName(int i, bool compact)
+        {
+            return compact && Short != null ? Short(tabs[i]) : tabs[i];
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.Clear(T.Bg);
             hits.Clear();
+            int pad = Dpi.S(20);
+            bool compact = false;
+            if (Total(false, pad) > Width) pad = Dpi.S(8);
+            if (Total(false, pad) > Width) { compact = true; pad = Dpi.S(5); }
             int x = Dpi.S(16);
-            int total = x, pad = Dpi.S(20);
-            for (int i = 0; i < tabs.Count; i++) total += TextRenderer.MeasureText(tabs[i], i == selected ? Fonts.UiSemibold : Fonts.Ui).Width + pad + Dpi.S(4);
-            if (total > Width) pad = Dpi.S(8);
+            List<Rectangle> rects = new List<Rectangle>();
             for (int i = 0; i < tabs.Count; i++)
             {
                 Font f = i == selected ? Fonts.UiSemibold : Fonts.Ui;
-                int w = TextRenderer.MeasureText(tabs[i], f).Width + pad;
-                Rectangle r = new Rectangle(x, 0, w, Height);
-                hits.Add(r);
-                if (i == hot && i != selected) Shapes.Fill(g, new RectangleF(r.X, Dpi.S(4), r.Width, Height - Dpi.S(10)), Dpi.S(5), T.Hover);
-                TextRenderer.DrawText(g, tabs[i], f, new Rectangle(r.X, 0, r.Width, Height - Dpi.S(4)), i == selected ? T.Text : T.Text2, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                if (i == selected) Shapes.Fill(g, new RectangleF(r.X + Dpi.S(10), Height - Dpi.S(5), r.Width - Dpi.S(20), Dpi.S(3)), Dpi.S(1.5f), T.Accent);
+                int w = TextRenderer.MeasureText(TabName(i, compact), f).Width + pad;
+                rects.Add(new Rectangle(x, 0, w, Height));
                 x += w + Dpi.S(4);
             }
+            // Still too wide: shift so that the selected tab is in view.
+            int shift = 0;
+            if (x > Width && selected >= 0 && selected < rects.Count && rects[selected].Right > Width - Dpi.S(8))
+                shift = Math.Min(rects[selected].Right - Width + Dpi.S(8), x - Width);
+            for (int i = 0; i < tabs.Count; i++)
+            {
+                Font f = i == selected ? Fonts.UiSemibold : Fonts.Ui;
+                Rectangle r = new Rectangle(rects[i].X - shift, 0, rects[i].Width, Height);
+                hits.Add(r);
+                if (i == hot && i != selected) Shapes.Fill(g, new RectangleF(r.X, Dpi.S(4), r.Width, Height - Dpi.S(10)), Dpi.S(5), T.Hover);
+                TextRenderer.DrawText(g, TabName(i, compact), f, new Rectangle(r.X, 0, r.Width, Height - Dpi.S(4)), i == selected ? T.Text : T.Text2, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                if (i == selected) Shapes.Fill(g, new RectangleF(r.X + Dpi.S(10), Height - Dpi.S(5), r.Width - Dpi.S(20), Dpi.S(3)), Dpi.S(1.5f), T.Accent);
+            }
             using (Pen p = new Pen(T.Divider)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            Invalidate();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -677,6 +725,27 @@ namespace PolicyVice
             if (double.TryParse(a, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out x) &&
                 double.TryParse(b, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out y)) return x.CompareTo(y);
             return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The selected rows in list order, or the current row when none is selected.
+        public List<T> SelectedItems
+        {
+            get
+            {
+                List<int> idx = new List<int>();
+                foreach (DataGridViewRow r in Grid.SelectedRows) if (r.Index >= 0 && r.Index < rows.Count) idx.Add(r.Index);
+                idx.Sort();
+                List<T> list = new List<T>();
+                foreach (int i in idx) list.Add(rows[i]);
+                if (list.Count == 0 && Current != null) list.Add(Current);
+                return list;
+            }
+        }
+
+        public bool MultiSelect
+        {
+            get { return Grid.MultiSelect; }
+            set { Grid.MultiSelect = value; }
         }
 
         public T Current

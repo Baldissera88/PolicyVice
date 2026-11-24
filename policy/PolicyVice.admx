@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="policyvice" namespace="Baldissera88.Policies.PolicyVice" />
+    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_PolicyVice_2_0" displayName="$(string.SUPPORTED_PolicyVice_2_0)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="PolicyVice" displayName="$(string.PolicyVice)" />
+  </categories>
+  <policies>
+    <policy name="DisableUpdateCheck" class="Machine" displayName="$(string.DisableUpdateCheck)" explainText="$(string.DisableUpdateCheck_Help)" key="Software\Policies\PolicyVice" valueName="DisableUpdateCheck">
+      <parentCategory ref="PolicyVice" />
+      <supportedOn ref="SUPPORTED_PolicyVice_2_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableUpdateInstall" class="Machine" displayName="$(string.DisableUpdateInstall)" explainText="$(string.DisableUpdateInstall_Help)" key="Software\Policies\PolicyVice" valueName="DisableUpdateInstall">
+      <parentCategory ref="PolicyVice" />
+      <supportedOn ref="SUPPORTED_PolicyVice_2_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableSignIn" class="Machine" displayName="$(string.DisableSignIn)" explainText="$(string.DisableSignIn_Help)" key="Software\Policies\PolicyVice" valueName="DisableSignIn">
+      <parentCategory ref="PolicyVice" />
+      <supportedOn ref="SUPPORTED_PolicyVice_2_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="StaySignedIn" class="Machine" displayName="$(string.StaySignedIn)" explainText="$(string.StaySignedIn_Help)" key="Software\Policies\PolicyVice" valueName="StaySignedIn">
+      <parentCategory ref="PolicyVice" />
+      <supportedOn ref="SUPPORTED_PolicyVice_2_0" />
+      <enabledValue>
+        <decimal value="0" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="1" />
+      </disabledValue>
+    </policy>
+    <policy name="ClientId" class="Machine" displayName="$(string.ClientId)" explainText="$(string.ClientId_Help)" key="Software\Policies\PolicyVice">
+      <parentCategory ref="PolicyVice" />
+      <supportedOn ref="SUPPORTED_PolicyVice_2_0" />
+      <elements>
+        <text id="ClientId" valueName="ClientId" required="true" />
+      </elements>
+    </policy>
+    <policy name="DisableHistory" class="Machine" displayName="$(string.DisableHistory)" explainText="$(string.DisableHistory_Help)" key="Software\Policies\PolicyVice" valueName="DisableHistory">
+      <parentCategory ref="PolicyVice" />
+      <supportedOn ref="SUPPORTED_PolicyVice_2_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

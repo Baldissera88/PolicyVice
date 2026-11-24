@@ -6,28 +6,14 @@ namespace PolicyVice
     using System.Net;
     using System.Text;
     using System.Threading;
-
-    public sealed class DeviceCode
-    {
-        public string Code;
-        public string UserCode;
-        public string VerificationUri;
-        public string Message;
-        public int Interval = 5;
-        public int ExpiresIn = 900;
-    }
-
-    public sealed class GraphException : Exception
-    {
-        public GraphException(string message) : base(message) { }
-    }
+    using Microsoft.Win32;
 
     // Read-only Microsoft Graph sign-in with the device code flow, used only to look up names of Intune apps,
     // platform scripts and remediations. The token is kept in memory and never saved.
     public static class Graph
     {
         // Microsoft Graph Command Line Tools, the app Microsoft Graph PowerShell signs in with.
-        public const string DefaultClientId = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
+        public const string DefaultClientId = SignInConfig.DefaultClientId;
         public const string Scopes = "https://graph.microsoft.com/DeviceManagementApps.Read.All https://graph.microsoft.com/DeviceManagementScripts.Read.All https://graph.microsoft.com/DeviceManagementConfiguration.Read.All";
 
         public static readonly string[,] Lists =
@@ -41,9 +27,34 @@ namespace PolicyVice
         {
             get
             {
-                string c = Prefs.Get("GraphClientId", null);
-                return Names.IsGuid(c) ? c.Trim('{', '}') : DefaultClientId;
+                return SignInConfig.ResolveClientId(PolicyClientId(), Prefs.Get("GraphClientId", null));
             }
+        }
+
+        // The ClientId policy of an administrator, HKLM\SOFTWARE\Policies\PolicyVice.
+        static string PolicyClientId()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\PolicyVice"))
+                {
+                    object v = k == null ? null : k.GetValue("ClientId");
+                    return v as string;
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
+        // A new sign-in for this run: the device's tenant (or null for any), the client ID of the policy or Settings.
+        public static Account NewAccount(string tenant)
+        {
+            return new Account(new GraphTokenEndpoint(), AccountStore.Default(), ClientId, tenant);
+        }
+
+        // Names through the account of this run. Renews the token when needed.
+        public static Dictionary<string, string> ReadNames(Account account, List<string> problems, WaitHandle cancel)
+        {
+            return ReadNames(account.AccessToken(), problems, cancel);
         }
 
         static string Authority(string tenant)
@@ -129,7 +140,7 @@ namespace PolicyVice
             return names;
         }
 
-        static string Error(Dictionary<string, object> r)
+        internal static string Error(Dictionary<string, object> r)
         {
             Dictionary<string, object> e = ImeJson.Get(r, "error") as Dictionary<string, object>;
             if (e == null) return null;
@@ -139,7 +150,7 @@ namespace PolicyVice
             return msg ?? code ?? "failed";
         }
 
-        static string Str(Dictionary<string, object> d, string key)
+        internal static string Str(Dictionary<string, object> d, string key)
         {
             if (d == null) return null;
             object v = ImeJson.Get(d, key);
@@ -163,7 +174,7 @@ namespace PolicyVice
             return req;
         }
 
-        static Dictionary<string, object> Post(string url, string form)
+        internal static Dictionary<string, object> Post(string url, string form)
         {
             HttpWebRequest req = Request(url);
             req.Method = "POST";
@@ -181,6 +192,51 @@ namespace PolicyVice
             req.Accept = "application/json";
             req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
             return Send(req);
+        }
+
+        // One call to Microsoft Graph with the status code, for GET and POST with a JSON body. 429 and 503 are tried again
+        // up to three times after the time the service asks for.
+        internal static GraphReply Call(string method, string url, string token, string jsonBody)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                HttpWebRequest req = Request(url);
+                req.Method = method;
+                req.Accept = "application/json";
+                req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
+                if (jsonBody != null)
+                {
+                    req.ContentType = "application/json";
+                    byte[] body = Encoding.UTF8.GetBytes(jsonBody);
+                    req.ContentLength = body.Length;
+                    using (Stream st = req.GetRequestStream()) st.Write(body, 0, body.Length);
+                }
+                HttpWebResponse resp;
+                try { resp = (HttpWebResponse)req.GetResponse(); }
+                catch (WebException ex)
+                {
+                    resp = ex.Response as HttpWebResponse;
+                    if (resp == null) throw new GraphException("Could not reach " + req.RequestUri.Host + ": " + ex.Message);
+                }
+                using (resp)
+                {
+                    int status = (int)resp.StatusCode;
+                    if ((status == 429 || status == 503) && attempt < 3)
+                    {
+                        int wait;
+                        if (!int.TryParse(resp.Headers["Retry-After"], out wait) || wait < 1) wait = 2 << attempt;
+                        Thread.Sleep(Math.Min(wait, 30) * 1000);
+                        continue;
+                    }
+                    using (StreamReader r = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        GraphReply g = new GraphReply();
+                        g.Status = status;
+                        g.Json = ImeJson.Parse(r.ReadToEnd()) as Dictionary<string, object>;
+                        return g;
+                    }
+                }
+            }
         }
 
         // Returns the JSON body also for error responses, which carry the error code.

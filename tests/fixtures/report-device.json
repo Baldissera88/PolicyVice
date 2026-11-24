@@ -1,0 +1,144 @@
+{
+  "TotalRowCount": 8,
+  "Schema": [
+    {
+      "Column": "IntuneDeviceId",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "PolicyBaseTypeName",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "PolicyId",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "PolicyStatus",
+      "PropertyType": "Int32"
+    },
+    {
+      "Column": "UPN",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "UserId",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "PspdpuLastModifiedTimeUtc",
+      "PropertyType": "DateTime"
+    },
+    {
+      "Column": "PolicyName",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "UnifiedPolicyType",
+      "PropertyType": "String"
+    },
+    {
+      "Column": "UnifiedPolicyType_loc",
+      "PropertyType": "String"
+    }
+  ],
+  "Values": [
+    [
+      "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "DeviceManagementConfigurationPolicy",
+      "11111111-aaaa-4bbb-8ccc-000000000001",
+      2,
+      "",
+      "00000000-0000-0000-0000-000000000000",
+      "2026-11-20T08:14:03",
+      "Windows - Defender baseline",
+      "Settings catalog",
+      "Settings catalog"
+    ],
+    [
+      "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "DeviceManagementConfigurationPolicy",
+      "11111111-aaaa-4bbb-8ccc-000000000002",
+      2,
+      "",
+      "00000000-0000-0000-0000-000000000000",
+      "2026-11-20T08:14:09",
+      "Windows - OneDrive",
+      "Settings catalog",
+      "Settings catalog"
+    ],
+    [
+      "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "Microsoft.Management.Services.Api.DeviceConfiguration",
+      "11111111-aaaa-4bbb-8ccc-000000000003",
+      2,
+      "",
+      "00000000-0000-0000-0000-000000000000",
+      "2026-11-19T21:02:44",
+      "Windows - Update ring Broad",
+      "windowsUpdateForBusinessConfiguration",
+      "Update ring"
+    ],
+    [
+      "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "Microsoft.Management.Services.Api.DeviceConfiguration",
+      "11111111-aaaa-4bbb-8ccc-000000000004",
+      5,
+      "anna@contoso.com",
+      "3f2b1c64-0000-4000-8000-0000000000aa",
+      "2026-11-20T08:15:00",
+      "Windows - Custom Contoso",
+      "windows10CustomConfiguration",
+      "Custom"
+    ],
+    [
+      "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "Microsoft.Management.Services.Api.DeviceConfiguration",
+      "11111111-aaaa-4bbb-8ccc-000000000004",
+      2,
+      "",
+      "00000000-0000-0000-0000-000000000000",
+      "2026-11-20T08:16:00",
+      "Windows - Custom Contoso",
+      "windows10CustomConfiguration",
+      "Custom"
+    ],
+    [
+      "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "DeviceConfigurationAdmxPolicy",
+      "11111111-aaaa-4bbb-8ccc-000000000005",
+      2,
+      "",
+      "00000000-0000-0000-0000-000000000000",
+      "2026-11-18T10:00:00",
+      "Windows - Edge administrative template",
+      "DeviceConfigurationAdmxPolicy",
+      "Administrative template"
+    ],
+    [
+      "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "Microsoft.Management.Services.Api.DeviceManagementIntent",
+      "11111111-aaaa-4bbb-8ccc-000000000006",
+      6,
+      "",
+      "00000000-0000-0000-0000-000000000000",
+      "2026-11-20T07:00:00",
+      "Windows - Antivirus",
+      "Endpoint security",
+      "Endpoint security"
+    ],
+    [
+      "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "DeviceManagementConfigurationPolicy",
+      "11111111-aaaa-4bbb-8ccc-000000000007",
+      1,
+      "",
+      "00000000-0000-0000-0000-000000000000",
+      null,
+      "Windows - Kiosk (not for this device)",
+      "Settings catalog",
+      "Settings catalog"
+    ]
+  ],
+  "SessionId": ""
+}

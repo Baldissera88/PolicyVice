@@ -314,7 +314,21 @@ namespace PolicyVice
         Theme theme = Theme.Light();
         public string Glyph, Title, Desc, Value;
         public bool MonoDesc;
+        // A change that cannot be undone: the row is red and carries a tag after the title.
+        public bool Danger;
+        // A row to look at but not a failure: the same, in the warning colour.
+        public bool Warn;
+        public string RiskTag;
         public readonly Control Accessory;
+        // A longer explanation behind a small More link under the description.
+        public string More;
+        // Marked: changed from its default. Highlight: the setting a search opened.
+        public bool Marked, Highlight;
+        // Puts a wide control under the text instead of beside it when the row is too narrow for both.
+        public bool WrapAccessory;
+        public event EventHandler MoreToggled;
+        bool expanded, linkHot;
+        Rectangle link;
 
         public SettingRow(string glyph, string title, string desc, Control right)
         {
@@ -326,13 +340,25 @@ namespace PolicyVice
             if (right != null) Controls.Add(right);
         }
 
+        public bool Expanded
+        {
+            get { return expanded; }
+            set { if (expanded == value) return; expanded = value; Invalidate(); if (MoreToggled != null) MoreToggled(this, EventArgs.Empty); }
+        }
+
         int TextX()
         {
             return Fonts.Icons != null && !string.IsNullOrEmpty(Glyph) ? Dpi.S(56) : Dpi.S(20);
         }
 
+        bool Under(int width)
+        {
+            return WrapAccessory && Accessory != null && Accessory.Width + Dpi.S(32) > (width - TextX()) / 2;
+        }
+
         int RightW(int width)
         {
+            if (Under(width)) return Dpi.S(16);
             if (Accessory != null) return Accessory.Width + Dpi.S(32);
             if (!string.IsNullOrEmpty(Value)) return Math.Min(Draw.Measure(Value, Fonts.Ui).Width + 2, width / 2) + Dpi.S(20);
             return Dpi.S(16);
@@ -343,11 +369,26 @@ namespace PolicyVice
             get { return MonoDesc ? Fonts.MonoSmall : Fonts.Small; }
         }
 
+        bool HasMore
+        {
+            get { return !string.IsNullOrEmpty(More); }
+        }
+
+        int MoreH(int tw)
+        {
+            if (!HasMore) return 0;
+            int h = Dpi.S(2) + Fonts.Small.Height;
+            if (expanded) h += Dpi.S(4) + Draw.WrapHeight(More, Fonts.Small, tw);
+            return h;
+        }
+
         public int Measure(int width)
         {
             int tw = Math.Max(Dpi.S(80), width - TextX() - RightW(width));
             int h = Dpi.S(14) + Fonts.Ui.Height;
             if (!string.IsNullOrEmpty(Desc)) h += Dpi.S(2) + Draw.WrapHeight(Desc, DescFont, tw);
+            h += MoreH(tw);
+            if (Under(width)) h += Dpi.S(10) + Accessory.Height;
             h += Dpi.S(14);
             int min = Accessory != null ? Accessory.Height + Dpi.S(24) : Dpi.S(56);
             return Math.Max(min, h);
@@ -366,7 +407,28 @@ namespace PolicyVice
         protected override void OnLayout(LayoutEventArgs levent)
         {
             base.OnLayout(levent);
-            if (Accessory != null) Accessory.Location = new Point(Width - Dpi.S(16) - Accessory.Width, (Height - Accessory.Height) / 2);
+            if (Accessory == null) return;
+            if (Under(Width)) Accessory.Location = new Point(TextX(), Height - Dpi.S(14) - Accessory.Height);
+            else Accessory.Location = new Point(Width - Dpi.S(16) - Accessory.Width, (Height - Accessory.Height) / 2);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            bool hot = HasMore && link.Contains(e.Location);
+            if (hot != linkHot) { linkHot = hot; Cursor = hot ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            if (linkHot) { linkHot = false; Cursor = Cursors.Default; Invalidate(); }
+            base.OnMouseLeave(e);
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            if (HasMore && link.Contains(e.Location)) Expanded = !expanded;
+            base.OnMouseClick(e);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -374,16 +436,61 @@ namespace PolicyVice
             Graphics g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : theme.Bg);
             Draw.Card(g, ClientRectangle, theme);
+            if (Highlight) Shapes.Stroke(g, new RectangleF(1f, 1f, Width - 2.5f, Height - 2.5f), Dpi.S(7), theme.Accent, 2f);
             int s = Dpi.S(20);
-            Draw.Glyph(g, Glyph, new Rectangle(Dpi.S(18), (Height - s) / 2, s, s), theme.Text2);
+            bool toned = Danger || Warn;
+            Color tone = Danger ? theme.ErrFg : theme.WarnFg, toneBg = Danger ? theme.ErrBg : theme.WarnBg;
+            if (toned)
+            {
+                using (SolidBrush bar = new SolidBrush(tone)) g.FillRectangle(bar, 0, Dpi.S(8), Dpi.S(4), Height - Dpi.S(16));
+            }
+            Draw.Glyph(g, Glyph, new Rectangle(Dpi.S(18), (Height - s) / 2, s, s), toned ? tone : theme.Text2);
             int tx = TextX();
             int tw = Math.Max(Dpi.S(80), Width - tx - RightW(Width));
             int th = Fonts.Ui.Height;
             int dh = string.IsNullOrEmpty(Desc) ? 0 : Draw.WrapHeight(Desc, DescFont, tw);
-            int block = th + (dh > 0 ? Dpi.S(2) + dh : 0);
-            int y = (Height - block) / 2;
-            Draw.Text(g, Title, Fonts.Ui, new Rectangle(tx, y, tw, th), theme.Text, Draw.Line);
-            if (dh > 0) Draw.Text(g, Desc, DescFont, new Rectangle(tx, y + th + Dpi.S(2), tw, dh + 2), theme.Text2, Draw.Wrap);
+            int mh = MoreH(tw);
+            int block = th + (dh > 0 ? Dpi.S(2) + dh : 0) + mh;
+            int y = Under(Width) ? Dpi.S(14) : (Height - block) / 2;
+            Draw.Text(g, Title, toned ? Fonts.UiSemibold : Fonts.Ui, new Rectangle(tx, y, tw, th), Danger ? theme.ErrFg : theme.Text, Draw.Line);
+            if (toned && !string.IsNullOrEmpty(RiskTag))
+            {
+                int w = Draw.Measure(Title, Fonts.UiSemibold).Width + Dpi.S(10);
+                Size ts = Draw.Measure(RiskTag, Fonts.SmallSemibold);
+                Rectangle tr = new Rectangle(tx + w, y + (th - ts.Height - Dpi.S(4)) / 2, ts.Width + Dpi.S(14), ts.Height + Dpi.S(4));
+                Shapes.Fill(g, tr, tr.Height / 2f, toneBg);
+                Draw.Text(g, RiskTag, Fonts.SmallSemibold, tr, tone, Draw.Line | TextFormatFlags.HorizontalCenter);
+            }
+            if (Marked)
+            {
+                int d = Dpi.S(7);
+                int x = tx + Math.Min(tw - d, Draw.Measure(Title, Fonts.Ui).Width + Dpi.S(8));
+                Shapes.Fill(g, new RectangleF(x, y + (th - d) / 2f, d, d), d / 2f, theme.Accent);
+            }
+            int ly = y + th;
+            if (dh > 0)
+            {
+                Draw.Text(g, Desc, DescFont, new Rectangle(tx, ly + Dpi.S(2), tw, dh + 2), theme.Text2, Draw.Wrap);
+                ly += Dpi.S(2) + dh;
+            }
+            if (HasMore)
+            {
+                ly += Dpi.S(2);
+                if (expanded)
+                {
+                    int eh = Draw.WrapHeight(More, Fonts.Small, tw);
+                    Draw.Text(g, More, Fonts.Small, new Rectangle(tx, ly, tw, eh + 2), theme.Text2, Draw.Wrap);
+                    ly += eh + Dpi.S(4);
+                }
+                string label = expanded ? "Less" : "More";
+                Font f = linkHot ? new Font(Fonts.Small, FontStyle.Underline) : Fonts.Small;
+                try
+                {
+                    link = new Rectangle(tx, ly, Draw.Measure(label, f).Width + Dpi.S(4), Fonts.Small.Height);
+                    Draw.Text(g, label, f, link, theme.Accent, Draw.Line);
+                }
+                finally { if (linkHot) f.Dispose(); }
+            }
             if (Accessory == null && !string.IsNullOrEmpty(Value))
             {
                 int vw = RightW(Width) - Dpi.S(20);
@@ -574,6 +681,7 @@ namespace PolicyVice
             Controls.Add(footer);
             HandleCreated += delegate { Draw.TitleBar(Handle, theme); };
             HookWheel(scroll);
+            DialogFit.Keep(this);
         }
 
         public void Retheme(Theme t)
@@ -594,6 +702,21 @@ namespace PolicyVice
             IThemed th = c as IThemed;
             if (th != null) th.ApplyTheme(theme);
             HookWheel(c);
+        }
+
+        protected void ClearItems()
+        {
+            col.SuspendLayout();
+            foreach (Control c in items) col.Controls.Remove(c);
+            items.Clear();
+            col.ResumeLayout(false);
+            scroll.AutoScrollPosition = new Point(0, 0);
+        }
+
+        protected void ScrollTo(Control c)
+        {
+            if (c == null || !items.Contains(c)) return;
+            scroll.AutoScrollPosition = new Point(0, Math.Max(0, c.Top - Dpi.S(8)));
         }
 
         protected void Relayout()
@@ -657,188 +780,4 @@ namespace PolicyVice
         }
     }
 
-    public sealed class SettingsDialog : PageForm
-    {
-        public event EventHandler ThemeChanged;
-        public bool DaysChanged, RestartRequested;
-        readonly SettingRow logViceRow;
-        readonly SettingRow namesRow;
-        readonly string tenantId;
-
-        public SettingsDialog(Theme t) : this(t, null) { }
-
-        public SettingsDialog(Theme t, string tenant) : base("PolicyVice settings", t)
-        {
-            tenantId = tenant;
-            string[] themes = { "System", "Light", "Dark", "Vice" };
-            Segmented segTheme = new Segmented(themes);
-            int ti = Array.IndexOf(themes, Prefs.Get("Theme", "System"));
-            segTheme.Selected = ti < 0 ? 0 : ti;
-            segTheme.Changed += Safe.Wrap(delegate
-            {
-                Prefs.Set("Theme", themes[segTheme.Selected]);
-                Retheme(Theme.Named(themes[segTheme.Selected]));
-                if (ThemeChanged != null) ThemeChanged(this, EventArgs.Empty);
-            });
-
-            NumericUpDown days = new NumericUpDown();
-            days.Minimum = 1;
-            days.Maximum = 90;
-            days.Value = Prefs.GetInt("EventDays", 7, 1, 90);
-            days.Width = Dpi.S(80);
-            days.Font = Fonts.Ui;
-            days.BorderStyle = BorderStyle.FixedSingle;
-            days.TextAlign = HorizontalAlignment.Right;
-            days.ValueChanged += Safe.Wrap(delegate
-            {
-                Prefs.Set("EventDays", ((int)days.Value).ToString(System.Globalization.CultureInfo.InvariantCulture));
-                DaysChanged = true;
-            });
-
-            Toggle watch = new Toggle();
-            watch.On = Prefs.GetBool("WatchAfterSync", true);
-            watch.Changed += Safe.Wrap(delegate { Prefs.SetBool("WatchAfterSync", watch.On); });
-
-            FlatButton bBrowse = SmallButton("Browse", delegate { Browse(); });
-            FlatButton bClear = SmallButton("Clear", delegate
-            {
-                Prefs.Set("LogVicePath", null);
-                UpdateLogVice();
-            });
-            logViceRow = new SettingRow(Glyphs2.Folder, "LogVice", "", new ButtonStrip(bBrowse, bClear));
-            UpdateLogVice();
-
-            Add(new SectionTitle("Appearance"));
-            Add(new SettingRow(Glyphs2.Palette, "Theme", "Light, Dark or Vice, or follow the Windows app mode. The same themes as LogVice.", segTheme));
-            Add(new SectionTitle("Reading the device"));
-            Add(new SettingRow(Glyphs2.Calendar, "Days of MDM events", "How many days of errors and warnings to read from the DeviceManagement Admin event log, from 1 to 90. Applies the next time the device is read.", days));
-            if (Program.IsAdmin)
-            {
-                SettingRow admin = new SettingRow(Glyphs.Shield, "Administrator rights", "PolicyVice is running as administrator, so it can read every policy key, Resultant Set of Policy and start a sync.", null);
-                admin.Value = "On";
-                Add(admin);
-            }
-            else
-            {
-                FlatButton bAdmin = SmallButton("Restart as administrator", delegate
-                {
-                    RestartRequested = true;
-                    Close();
-                });
-                Add(new SettingRow(Glyphs.Shield, "Administrator rights", "Some keys, Resultant Set of Policy and Sync need administrator rights. Without them more owners show as Unknown.", bAdmin));
-            }
-            Add(new SectionTitle("Sync"));
-            Add(new SettingRow(Glyphs2.Sync, "Start Watch after Sync", "Turn on Watch when a sync starts, so every policy change it brings is recorded on the Changes tab with the MDM events around it.", watch));
-            Add(new SectionTitle("LogVice"));
-            Add(logViceRow);
-
-            TextBox client = new TextBox();
-            client.Width = Dpi.S(300);
-            client.Font = Fonts.Mono;
-            client.BorderStyle = BorderStyle.FixedSingle;
-            client.BackColor = t.Field;
-            client.ForeColor = t.Text;
-            client.Text = Prefs.Get("GraphClientId", "");
-            client.TextChanged += Safe.Wrap(delegate
-            {
-                string v = client.Text.Trim();
-                if (v.Length == 0) Prefs.Set("GraphClientId", null);
-                else if (Names.IsGuid(v)) Prefs.Set("GraphClientId", v);
-            });
-            FlatButton bForget = SmallButton("Forget saved names", delegate
-            {
-                NameCache.Delete(tenantId);
-                namesRow.Desc = "No names saved for this tenant.";
-                Relayout();
-            });
-            Add(new SectionTitle("Names from Intune"));
-            Add(new SettingRow(Glyphs2.Code, "Client ID", "The app registration that \"Get names from Intune\" signs in with. Leave it empty to use Microsoft Graph Command Line Tools (" + Graph.DefaultClientId + "). Your own app needs the delegated permissions DeviceManagementApps.Read.All, DeviceManagementScripts.Read.All and DeviceManagementConfiguration.Read.All, and public client flows turned on.", client));
-            DateTime? saved = NameCache.Updated(tenantId);
-            namesRow = new SettingRow(Glyphs2.Apps, "Saved names", saved.HasValue ? "Names of apps and scripts for this tenant, saved " + saved.Value.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " in " + NameCache.Folder + "." : "No names saved for this tenant.", new ButtonStrip(bForget));
-            Add(namesRow);
-            SettingRow store = new SettingRow(Glyphs2.Settings, "Where settings are stored", Prefs.Location, null);
-            store.MonoDesc = true;
-            Add(new SectionTitle("Data"));
-            Add(store);
-        }
-
-        void UpdateLogVice()
-        {
-            string custom = Prefs.Get("LogVicePath", null);
-            string found = LogViceLink.Find();
-            if (!string.IsNullOrEmpty(custom)) logViceRow.Desc = "Chosen: " + custom + (found == custom ? "" : " (not found)");
-            else if (found != null) logViceRow.Desc = "Found: " + found;
-            else logViceRow.Desc = "Not found. PolicyVice looks for the LogVice MSI install, App Paths and LogVice.exe next to PolicyVice.exe. Browse to choose it.";
-            Relayout();
-        }
-
-        void Browse()
-        {
-            using (OpenFileDialog d = new OpenFileDialog())
-            {
-                d.Filter = "LogVice|LogVice.exe|Programs|*.exe";
-                d.Title = "Locate LogVice";
-                if (d.ShowDialog(this) != DialogResult.OK) return;
-                Prefs.Set("LogVicePath", d.FileName);
-            }
-            UpdateLogVice();
-        }
-    }
-
-    public sealed class AboutDialog : PageForm
-    {
-        public static readonly string[][] CommandLine =
-        {
-            new string[] { "PolicyVice.exe", "Open the window" },
-            new string[] { "PolicyVice.exe <snapshot.json>", "Open a saved snapshot" },
-            new string[] { "/snapshot <file.json>", "Save a snapshot of this device" },
-            new string[] { "/report <file.html>", "Save an HTML report of this device" },
-            new string[] { "/csv <file.csv>", "Save all settings as CSV" },
-            new string[] { "/diff <a.json> <b.json>", "Compare two snapshots. Add /out <file.html> for a report" },
-            new string[] { "/days <n>", "Days of MDM events to read (default 7)" },
-            new string[] { "--demo", "Open the window with sample data" },
-        };
-
-        public AboutDialog(Theme t) : base("About PolicyVice", t)
-        {
-            AboutHero hero = new AboutHero();
-            hero.Version = "Version " + Program.Version;
-            hero.Detail = "Built " + Program.BuildDate;
-            hero.Developer = Program.Developer;
-            hero.Blurb = "Shows what policy is set on a Windows device, who set it, and why it failed or disappeared: MDM (Intune) policy, ingested ADMX, Group Policy, the policy registry and Intune apps and scripts. A companion to LogVice.";
-            hero.License = "Released under the MIT license.";
-            Add(hero);
-            Add(new SectionTitle("Command line"));
-            KeyTable cli = new KeyTable(true, CommandLine);
-            Add(cli);
-            Add(new SettingRow(Glyphs.Info, "Exit codes", "0 when done, 1 on an error, and 2 when /snapshot, /report or /csv found conflicts, errors, orphans or unmanaged values. Use Start-Process with -Wait in PowerShell.", null));
-            Add(new SectionTitle("Keyboard shortcuts"));
-            Add(new KeyTable(false,
-                new string[] { "F5", "Read the device again" },
-                new string[] { "Ctrl+F", "Search settings" },
-                new string[] { "Ctrl+S", "Save a snapshot" },
-                new string[] { "Ctrl+E", "Export an HTML report" },
-                new string[] { "Ctrl+C", "Copy the selected row" },
-                new string[] { "Ctrl+,", "Settings" },
-                new string[] { "F1", "This page" },
-                new string[] { "Esc", "Clear the search, or close this page" }));
-            Add(new SectionTitle("Privacy"));
-            Add(new SettingRow(Glyphs.Shield, "PolicyVice only reads", "It writes nothing to the device except its own settings in " + Prefs.Location + " and the files you save. Sync is the one exception: it starts the MDM sync tasks that Windows itself created for each Intune enrollment.", null));
-
-            FlatButton bCopy = new FlatButton("Copy details", Glyphs.Copy);
-            bCopy.Dock = DockStyle.Left;
-            bCopy.ApplyTheme(t);
-            bCopy.Click += Safe.Wrap(delegate
-            {
-                StringBuilder b = new StringBuilder();
-                b.Append("PolicyVice ").Append(Program.Version).Append(" (built ").Append(Program.BuildDate).Append(") by ").Append(Program.Developer).Append("\r\n");
-                b.Append("Windows: ").Append(Program.OsVersion()).Append("\r\n");
-                b.Append(".NET: ").Append(Environment.Version).Append(Environment.Is64BitProcess ? ", 64-bit" : ", 32-bit").Append("\r\n");
-                b.Append("Administrator: ").Append(Program.IsAdmin ? "yes" : "no").Append("\r\n");
-                b.Append("Program: ").Append(Program.Location).Append("\r\n\r\n").Append(cli.AsText());
-                bCopy.Text = Menus.Copy(b.ToString()) ? "Copied" : "Clipboard busy";
-            });
-            footer.Controls.Add(bCopy);
-        }
-    }
 }

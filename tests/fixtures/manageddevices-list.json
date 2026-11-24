@@ -1,0 +1,10 @@
+{
+  "value": [
+    {
+      "id": "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+      "deviceName": "CONTOSO-LT0417",
+      "complianceState": "compliant",
+      "azureADDeviceId": "5d0a6f3e-9b2c-4f1a-a8d4-0c6e7b9f2a33"
+    }
+  ]
+}
