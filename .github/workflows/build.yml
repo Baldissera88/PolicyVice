@@ -69,6 +69,8 @@ jobs:
             PolicyVice.msi
 
       - name: Keep the build as an artifact
+        # A full artifact storage quota must not fail the build: the release files are attached to the release itself.
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PolicyVice-${{ steps.info.outputs.version }}
@@ -76,6 +78,7 @@ jobs:
             PolicyVice.exe
             PolicyVice.msi
             SHA256SUMS.txt
+          retention-days: 7
 
       - name: Attach files to the release
         if: github.event_name == 'release'
@@ -130,6 +133,7 @@ jobs:
         with:
           name: winget-${{ steps.info.outputs.version }}
           path: out/winget
+          retention-days: 3
 
   winget:
     needs: build
