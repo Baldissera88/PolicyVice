@@ -5,7 +5,7 @@ namespace PolicyVice
     using System.Globalization;
     using System.Text;
 
-    // Where a row of the Overview leads. Kind is tab, setting, ime, filter, event, settings, help or about. Arg is a tab id, a
+    // Where a row of the Overview leads. Kind is tab, setting, ime, filter, event, settings, help, about, history, profile or signin. Arg is a tab id, a
     // setting key, an item ID or a finding kind, depending on Kind. The window turns it into an action.
     public sealed class OverviewLink
     {
@@ -64,6 +64,10 @@ namespace PolicyVice
         public Snapshot Snapshot;
         public DateTime NowUtc;
         public bool Demo, FromFile;
+        // What changed since the last saved read. Null when no history is kept for this read (a snapshot file, or history is off).
+        public HistorySummary Since;
+        // The Entra sign-in, for the sign-in card. SignInOff is the policy that turns sign-in off.
+        public bool SignedIn, SignInOff;
     }
 
     public static class OverviewBuilder

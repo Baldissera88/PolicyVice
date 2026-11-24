@@ -33,7 +33,9 @@ namespace PolicyVice
         SettingRow lit;
         Control pendingScroll;
         bool quiet;
-        SettingRow logViceRow, namesRow, checkRow;
+        SettingRow logViceRow, namesRow, checkRow, accountRow, historyRow;
+        // Set when Sign out was pressed here, so the window drops what it read from Intune.
+        public bool SignedOut;
 
         public SettingsDialog(Theme t, string tenant) : this(t, tenant, null)
         {
@@ -405,9 +407,37 @@ namespace PolicyVice
             }
         }
 
-        // Phase 2 puts the account rows (signed in as, Stay signed in) at the top of this page.
+        string AccountText()
+        {
+            Account a = Account.Current;
+            if (Governance.SignInOff) return "Sign-in is turned off by your organization (DisableSignIn).";
+            if (a == null || !a.SignedIn) return "Not signed in. Use the account button at the top of the window.";
+            return "Signed in as " + (string.IsNullOrEmpty(a.Upn) ? a.DisplayName : a.Upn) + ".";
+        }
+
         void BuildNames(List<Control> l)
         {
+            FlatButton bOut = SmallButton("Sign out", delegate
+            {
+                Account a = Account.Current;
+                if (a != null) a.SignOut();
+                SignedOut = true;
+                accountRow.Desc = "Signed out.";
+                Relayout();
+            });
+            accountRow = new SettingRow(Glyphs3.Contact, "Account", AccountText(), new ButtonStrip(bOut));
+            bOut.Enabled = Account.Current != null && Account.Current.SignedIn;
+            l.Add(Bind("account", accountRow));
+            Toggle stay = new Toggle();
+            Account cur = Account.Current;
+            stay.On = cur != null && cur.StaySignedIn && !Governance.StayForbidden;
+            stay.Enabled = cur != null && cur.SignedIn && !Governance.StayForbidden;
+            stay.Changed += Safe.Wrap(delegate
+            {
+                Account a = Account.Current;
+                if (a != null) a.SetStaySignedIn(stay.On);
+            });
+            l.Add(Bind("stayin", new SettingRow(Glyphs2.Folder, "Stay signed in", Governance.StayForbidden ? "Your organization does not allow it (StaySignedIn is 0)." : cur == null || !cur.SignedIn ? "Sign in first." : null, stay)));
             string policyId = Governance.PolicyClientId;
             TextBox client = new TextBox();
             client.Width = Dpi.S(300);
@@ -427,13 +457,18 @@ namespace PolicyVice
             });
             SettingRow clientRow = new SettingRow(Glyphs2.Code, "Client ID", policyId != null ? "Set by your organization with the policy value ClientId. It takes the place of this one." : null, client);
             l.Add(Bind("clientid", clientRow));
-            FlatButton bForget = SmallButton("Forget saved names", delegate
+            FlatButton bForget = SmallButton("Forget", delegate
             {
                 NameCache.Delete(tenantId);
+                IntuneCache.Delete(NameCache.Folder, tenantId);
+                AccountStore.Default().Delete(tenantId);
+                Account a = Account.Current;
+                // Without this the saved sign-in would be written again at the next renewal.
+                if (a != null) a.SetStaySignedIn(false);
                 namesRow.Desc = SavedNamesText();
                 Relayout();
             });
-            namesRow = new SettingRow(Glyphs2.Apps, "Saved names", SavedNamesText(), new ButtonStrip(bForget));
+            namesRow = new SettingRow(Glyphs2.Apps, "Saved names and profiles", SavedNamesText(), new ButtonStrip(bForget));
             l.Add(Bind("savednames", namesRow));
             List<string> active = Governance.Active();
             string rules = active.Count == 0 ? "No rule is set on this PC." : string.Join("\n", active.ToArray());
@@ -443,10 +478,15 @@ namespace PolicyVice
 
         string SavedNamesText()
         {
-            DateTime? saved = NameCache.Updated(tenantId);
-            return saved.HasValue
-                ? "Names of apps and scripts for this tenant, saved " + saved.Value.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " in " + NameCache.Folder + "."
-                : "No names saved for this tenant.";
+            if (!Names.IsGuid(tenantId)) return "The tenant of this device is not known, so nothing is saved for it.";
+            System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+            DateTime? names = NameCache.Updated(tenantId);
+            IntuneCache c = IntuneCache.Load(NameCache.Folder, tenantId, null);
+            bool kept = AccountStore.Default().Exists(tenantId);
+            return "Names: " + (names.HasValue ? "saved " + names.Value.ToString("yyyy-MM-dd HH:mm", inv) : "none") + "\n" +
+                "Profiles: " + (c != null ? "read " + c.ReadUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv) : "none") + "\n" +
+                "Sign-in: " + (kept ? "kept on this PC, encrypted" : "not kept") + "\n" +
+                NameCache.Folder + "\\IntuneNames-" + tenantId + ".tsv, IntuneProfiles-" + tenantId + ".json, account-" + tenantId + ".bin";
         }
 
         void BuildUpdates(List<Control> l)
@@ -502,7 +542,7 @@ namespace PolicyVice
         {
             l.Add(Bind("needspolicy", new SettingRow(Glyphs.Shield, "Reading policy", null, null)));
             l.Add(Bind("needssync", new SettingRow(Glyphs2.Sync, "Sync", null, null)));
-            l.Add(Bind("needsnames", new SettingRow(Glyphs2.Apps, "Names from Intune", null, null)));
+            l.Add(Bind("needsnames", new SettingRow(Glyphs2.Apps, "Intune sign-in", null, null)));
             l.Add(Bind("needsinstall", new SettingRow(Glyphs3.Play, "Installing updates", null, null)));
         }
 
@@ -512,14 +552,41 @@ namespace PolicyVice
             store.MonoDesc = true;
             l.Add(Bind("settingsfile", store));
             FlatButton bNames = SmallButton("Open folder", delegate { MainForm.OpenPath(NameCache.Folder); });
-            SettingRow names = new SettingRow(Glyphs2.Apps, "Saved names", NameCache.Folder + "\nNames of Intune apps and scripts, one file for each tenant.", new ButtonStrip(bNames));
+            SettingRow names = new SettingRow(Glyphs2.Apps, "Saved names and profiles", NameCache.Folder + "\nIntuneNames-<tenant>.tsv and IntuneProfiles-<tenant>.json", new ButtonStrip(bNames));
             names.MonoDesc = true;
             l.Add(Bind("namecachefile", names));
+            Toggle keep = new Toggle();
+            keep.On = Prefs.GetBool("KeepHistory", true) && !Governance.HistoryOff;
+            keep.Enabled = !Governance.HistoryOff;
+            keep.Changed += Safe.Wrap(delegate { Prefs.SetBool("KeepHistory", keep.On); RefreshMarks(); });
+            FlatButton bHistory = SmallButton("Open folder", delegate { MainForm.OpenPath(History.Default().Folder); });
+            FlatButton bClearHistory = SmallButton("Clear", delegate
+            {
+                int n = 0;
+                foreach (HistoryEntry e in History.Default().List())
+                {
+                    try { System.IO.File.Delete(e.Path); n++; }
+                    catch (Exception) { }
+                }
+                historyRow.Desc = HistoryText(n + (n == 1 ? " read removed. " : " reads removed. "));
+                Relayout();
+            });
+            historyRow = new SettingRow(Glyphs3.History, "History of reads", HistoryText(""), keep);
+            l.Add(Bind("history", historyRow));
+            l.Add(Bind("historyfiles", new SettingRow(Glyphs2.Folder, "Saved history", null, new ButtonStrip(bHistory, bClearHistory))));
+            l.Add(Bind("accountfile", new SettingRow(Glyphs.Shield, "Saved sign-in", NameCache.Folder + "\\account-<tenant>.bin", null)));
             l.Add(Bind("snapshots", new SettingRow(Glyphs.Save, "Snapshots and reports", null, null)));
             l.Add(Bind("nothingsent", new SettingRow(Glyphs3.Network, "What PolicyVice sends", null, null)));
         }
 
         // ---------- helpers ----------
+
+        static string HistoryText(string lead)
+        {
+            if (Governance.HistoryOff) return "Turned off by your organization (DisableHistory).";
+            int n = History.Default().List().Count;
+            return lead + n + (n == 1 ? " read" : " reads") + " saved in " + History.Default().Folder + ". 30 days, at most 200.";
+        }
 
         static string LastCheckText()
         {

@@ -5,8 +5,9 @@ namespace PolicyVice
     using System.Windows.Forms;
 
     // Screenshots for the README and the release notes: PolicyVice.exe --demo --shot <file> [--size WxH] [--page <name>] [--select <text>] [--tab <n or id>]
-    // Pages: about, settings (--select picks the subject), help, help-problem, help-feature, help-author, update.
-    // Without --page the main window is shown, on the tab given. --select then picks a setting by name.
+    // Pages: about, settings (--select picks the subject), help, account (the account menu), lookup (--select is the search),
+    // help-problem, help-feature, help-author, update. --signedout starts the demo without the sign-in.
+    // Without --page the main window is shown, on the tab given. --select then picks a setting, or a profile on the profiles tab, by name.
     public sealed partial class MainForm
     {
         bool shotStarted;
@@ -32,6 +33,12 @@ namespace PolicyVice
                 if (CurrentTab == IdSettings)
                     foreach (PolicySetting p in settings.Rows)
                         if ((p.DisplayName ?? "").IndexOf(o.Select, StringComparison.OrdinalIgnoreCase) >= 0 || (p.Name ?? "").IndexOf(o.Select, StringComparison.OrdinalIgnoreCase) >= 0) { settings.Select(p); break; }
+                if (CurrentTab == IdIntune)
+                    foreach (ImeItem i in ime.Rows)
+                        if ((i.DisplayName ?? "").IndexOf(o.Select, StringComparison.OrdinalIgnoreCase) >= 0) { ime.Select(i); break; }
+                if (CurrentTab == IdProfiles)
+                    foreach (IntuneProfile p in profiles.Rows)
+                        if ((p.Name ?? "").IndexOf(o.Select, StringComparison.OrdinalIgnoreCase) >= 0) { profiles.Select(p); break; }
             }
             Form page = null;
             switch (o.Page)
@@ -54,6 +61,8 @@ namespace PolicyVice
                 case "help-author": page = new TellAuthorDialog(theme); break;
                 case "update": page = new UpdateDialog(theme, SampleRelease()); break;
                 case "help": HelpMenu(); break;
+                case "account": ShowAccountMenu(); break;
+                case "lookup": page = new LookupDialog(theme, snap, o.Select); break;
             }
             if (page != null)
             {
@@ -74,6 +83,7 @@ namespace PolicyVice
                     Rectangle b = (page != null ? page : (Form)this).Bounds;
                     // The open menu may reach past the window.
                     if (page == null && o.Page == "help" && helpMenu != null && helpMenu.Visible) b = Rectangle.Union(b, helpMenu.Bounds);
+                    if (page == null && o.Page == "account" && openMenu != null && openMenu.Visible) b = Rectangle.Union(b, openMenu.Bounds);
                     if (!Screen.PrimaryScreen.Bounds.Contains(b)) Console.Error.WriteLine("The window (" + b.Width + "x" + b.Height + " at " + b.X + "," + b.Y + ") is bigger than the screen (" + Screen.PrimaryScreen.Bounds.Width + "x" + Screen.PrimaryScreen.Bounds.Height + "). Use a larger screen, such as: xvfb-run -a -s \"-screen 0 1920x1200x24\" mono PolicyVice.exe ...");
                     using (Bitmap bmp = new Bitmap(b.Width, b.Height))
                     {

@@ -1,5 +1,41 @@
 # Changelog
 
+## PolicyVice 2.0.0
+
+25 November 2026.
+
+PolicyVice, PxeVice, LogVice and TrackVice now release the same way and share a major version. PolicyVice looks and works like them, and can sign in to Intune to show which profile sets each setting.
+
+**New in 2.0.0**
+
+- **Sign in to Intune**: the **Sign in** button in the header signs in with a work account, with a device code. It asks for four read-only permissions (`DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementApps.Read.All` and `DeviceManagementScripts.Read.All`) and changes nothing in Intune. It also reads the names that **Get names from Intune** read before. The account menu has **Stay signed in**, **Get names and profiles now** and **Sign out**
+- **Stay signed in**: off by default. When it is on, PolicyVice keeps the sign-in encrypted for your Windows user under `%LOCALAPPDATA%\PolicyVice` and signs in by itself at the next start. Sign out removes it
+- **Which Intune profile sets a setting**: an **Intune profile** column on the Settings tab and a section in the detail pane, with the kind and state of each profile. It works for settings catalog and endpoint security profiles, custom OMA-URI profiles and administrative templates that PolicyVice can match to a setting on the device
+- **Set twice**: a new finding for a setting that two Intune profiles set. It says when their values differ
+- **Intune profiles tab**: the profiles that apply to this device, with kind, state, time of the last report and how many settings PolicyVice found on the device. Profiles with an error or a conflict come first. Filter by words, kind and problems only, and press **Show its settings** to filter the Settings tab to one profile
+- **Intune device details**: compliance, last check-in as Intune sees it, primary user, management agent, ownership, enrolled date and OS version, next to the local details on the Device tab
+- **Overview**: a home page with the counts, what needs a look, the device, recent MDM errors, and new cards: **Since last time**, **Intune profiles with problems** and **Sign in to Intune**. Open it with Ctrl+1; the other tabs move up by one
+- **Since last time**: PolicyVice saves what it read, when something changed, in `%LOCALAPPDATA%\PolicyVice\History` (30 days, at most 200 files), and says what changed since the last read. **Open in Changes** shows it. Turn it off in Settings, or with a policy
+- **Look up a setting** (Ctrl+K, or Help): search the built-in catalog by name, area, CSP URI, Group Policy name or description. It shows the values, the Group Policy counterpart, the CSP URI and whether this device has the setting
+- `/explain <name> /out <file>` writes the same lookup to a file from the command line. It exits with 1 when nothing is found
+- **Copy for ticket**: a short text for one setting (right-click, or the detail pane) and for the whole device (Export menu), with the profiles that set it, the findings and the recent errors. It has no tenant ID or device ID
+- **Back and Forward**: Alt+Left and Alt+Right, and the mouse's back and forward buttons, go between the tabs and settings you looked at
+- **Seven themes**: System, Light, Dark, Vice (the default), Terminal, Amber and Synthwave, as tiles in Settings. The Theme button steps through them, and `--theme <name>` starts PolicyVice with one for that run
+- **Settings by subject**: General, Reading, Names and sign-in, Updates, LogVice, Data and privacy, and What you need. A search finds a setting by name or by what it does, a dot marks what you changed, and each page has its own Reset. Every earlier setting is kept
+- **A narrow window** folds the buttons into **More**, and the account button stays in view
+- **Help**: **Report a problem**, **Suggest a feature**, **Tell the author you use PolicyVice**, PolicyVice on GitHub and About. The first three open a GitHub issue, a discussion or an e-mail that you look through and send. Names, tenant IDs, GUIDs, user names, device names and links are replaced first
+- **Updates**: once a day PolicyVice asks GitHub for the latest release and shows a banner. **Install** is off until you turn it on in Settings > Updates, and checks the download against the release checksums first. `/checkupdate` does the same from the command line
+- **Policies for administrators**: `DisableUpdateCheck`, `DisableUpdateInstall`, `DisableSignIn`, `StaySignedIn`, `ClientId` and `DisableHistory` under `HKLM\SOFTWARE\Policies\PolicyVice`, with an administrative template in `policy/`. Settings shows what your organization has set
+- **Releases are built by GitHub Actions**: `PolicyVice.exe`, `PolicyVice.msi` and `SHA256SUMS.txt` come from the source in the repository, with a signed build attestation
+- `--demo` has made-up Intune profiles, an Intune device, a profile with an error, a conflict, a setting that two profiles set, and a saved change
+
+**Changed**
+
+- **Get names from Intune** on the Intune apps and scripts tab now uses the same sign-in as the header button, so one sign-in gives names, profiles and the Intune device. Saved names are still used, and **Settings > Names and sign-in** removes them, with the saved profiles and the saved sign-in
+- Sign-in now also asks for `DeviceManagementManagedDevices.Read.All`. A tenant that approved the earlier three permissions for its own app needs to approve this one too, or the profiles and the Intune device stay unread and names still work
+
+**Not in 2.0.0**: reading other devices through Intune, and code signing. See [ROADMAP.md](ROADMAP.md). The Intune reads follow Microsoft's documentation and community sources, see [docs/research/intune-profiles.md](docs/research/intune-profiles.md); some status codes are shown as numbers because Microsoft does not document them.
+
 ## PolicyVice 0.3.2
 
 9 November 2026.

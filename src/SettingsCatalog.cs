@@ -102,7 +102,7 @@ namespace PolicyVice
         {
             P(General, "General", "The theme and where PolicyVice opens."),
             P(Reading, "Reading", "How much of the MDM event log PolicyVice reads, and what Watch does after a sync."),
-            P(Names, "Names and sign-in", "The sign-in to Intune that gives apps, scripts and remediations their names."),
+            P(Names, "Names and sign-in", "The sign-in to Intune: names of apps and scripts, the profiles that set each setting and the device in Intune."),
             P(Updates, "Updates", "The version you have and the newest on GitHub."),
             P(LogVice, "LogVice", "Where LogVice is, for the Open in LogVice buttons."),
             P(Data, "Data and privacy", "What PolicyVice keeps on this PC and what it sends."),
@@ -120,10 +120,13 @@ namespace PolicyVice
             D("watchaftersync", Reading, "Start Watch after Sync", "Turn on Watch when a sync starts, so every policy change it brings is recorded on the Changes tab with the MDM events around it.", null, "watch changes mdm sync", "WatchAfterSync", "1"),
             D("adminrights", Reading, "Administrator rights", "Some keys, Resultant Set of Policy and Sync need administrator rights. Without them more owners show as Unknown.", null, "elevated admin uac restart rsop"),
 
-            D("clientid", Names, "Client ID", "The app registration that Get names from Intune signs in with. Empty uses Microsoft Graph Command Line Tools.",
-                "Your own app needs the delegated permissions DeviceManagementApps.Read.All, DeviceManagementScripts.Read.All and DeviceManagementConfiguration.Read.All, and public client flows turned on. An administrator can set the client ID for everyone with the policy value ClientId, which takes the place of this one.",
+            D("account", Names, "Account", "Who is signed in to Intune. Sign in with the account button at the top of the window.", "The sign-in is read-only and for this run of PolicyVice. Sign out forgets it.", "entra sign in sign out intune user account upn"),
+            D("stayin", Names, "Stay signed in", "Keep the sign-in on this PC, so PolicyVice signs in by itself next time.",
+                "Only the refresh token is kept, encrypted with Windows DPAPI for your Windows user, in %LOCALAPPDATA%\\PolicyVice\\account-<tenant>.bin. Sign out removes it. An administrator can forbid it with the DWORD StaySignedIn = 0.", "remember refresh token dpapi keep silent"),
+            D("clientid", Names, "Client ID", "The app registration that the sign-in uses. Empty uses Microsoft Graph Command Line Tools.",
+                "Your own app needs the delegated permissions DeviceManagementManagedDevices.Read.All, DeviceManagementConfiguration.Read.All, DeviceManagementApps.Read.All and DeviceManagementScripts.Read.All, and public client flows turned on. An administrator can set the client ID for everyone with the policy value ClientId, which takes the place of this one.",
                 "entra app registration application graph tenant sign in", "GraphClientId", null),
-            D("savednames", Names, "Saved names", "Names of apps and scripts for this tenant, kept so they show next time without signing in.", null, "cache forget delete names intune"),
+            D("savednames", Names, "Saved names and profiles", "What was read from Intune for this tenant, kept so it shows next time without signing in.", "Forget removes the names, the profiles and the saved sign-in of this tenant.", "cache forget delete names profiles intune"),
             D("signinpolicy", Names, "Set by your organization", "Rules your administrator set for sign-in.", null, "policy gpo disablesignin staysignedin clientid"),
 
             D("updatecheck", Updates, "Check for updates", "Once a day when PolicyVice opens, it asks GitHub for the latest release.", "Nothing about you or this device is sent. Administrators can turn it off for everyone with the DWORD DisableUpdateCheck = 1 under HKLM\\SOFTWARE\\Policies\\PolicyVice.", "github version release", "UpdateCheck", "1"),
@@ -133,13 +136,16 @@ namespace PolicyVice
             D("logvice", LogVice, "LogVice", "Where LogVice is.", null, "log viewer browse locate", "LogVicePath", null),
 
             D("settingsfile", Data, "Where settings are stored", "In the registry, for your Windows user only.", null, "registry hkcu"),
-            D("namecachefile", Data, "Saved names", "Names of Intune apps and scripts, one file for each tenant.", null, "cache folder localappdata"),
+            D("namecachefile", Data, "Saved names and profiles", "Names of Intune apps and scripts, and the profiles read for this device, one file of each for each tenant.", "IntuneNames-<tenant>.tsv and IntuneProfiles-<tenant>.json", "cache folder localappdata profiles"),
+            D("history", Data, "History of reads", "Saves each read that changed something, for 30 days and at most 200 reads, so the Overview can say what changed since last time.", "Reads from the command line, demo data and snapshot files are not saved. An administrator can turn it off for everyone with the DWORD DisableHistory = 1.", "changes since last time keep gz", "KeepHistory", "1"),
+            D("historyfiles", Data, "Saved history", "The saved reads, as compressed files in %LOCALAPPDATA%\\PolicyVice\\History. Open the folder or remove them all.", null, "folder clear delete gz"),
+            D("accountfile", Data, "Saved sign-in", "Only with Stay signed in: the encrypted refresh token, one file for each tenant.", null, "dpapi token account bin"),
             D("snapshots", Data, "Snapshots and reports", "Only where you save them. PolicyVice remembers the last folder.", null, "folder export json html csv", "SnapshotFolder", null),
-            D("nothingsent", Data, "What PolicyVice sends", "Nothing by itself. Only the update check (a request to GitHub) and Get names from Intune (Microsoft Graph, read-only) leave this PC.", "Report a problem and Suggest a feature open your browser or mail program with text you can read first. Nothing is sent until you send it.", "privacy telemetry network github graph"),
+            D("nothingsent", Data, "What PolicyVice sends", "Nothing by itself. Only the update check (a request to GitHub) and the Intune sign-in (Microsoft Graph, read-only) leave this PC.", "Report a problem and Suggest a feature open your browser or mail program with text you can read first. Nothing is sent until you send it.", "privacy telemetry network github graph"),
 
             D("needspolicy", Needs, "Reading policy", "Any user can read the MDM policy, Group Policy values and the policy registry that the account may open.", "Administrator rights add the keys that only administrators can open, Resultant Set of Policy and the ingested ADMX folder.", "rights permissions registry rsop"),
             D("needssync", Needs, "Sync", "Administrator rights, because Windows runs the MDM sync tasks as SYSTEM.", "The same as Sync under Settings > Accounts > Access work or school, but it also works when that page is not reachable.", "rights administrator mdm scheduled task"),
-            D("needsnames", Needs, "Names from Intune", "An Entra ID account that may read apps, scripts and configuration in Intune, such as Intune read-only operator or Global Reader.", "PolicyVice asks for read-only delegated permissions. Your administrator may have to approve the app once for the tenant.", "graph permissions role consent sign in"),
+            D("needsnames", Needs, "Intune sign-in", "An Entra ID account that may read devices, apps, scripts and configuration in Intune, such as Intune read-only operator or Global Reader.", "PolicyVice asks for four read-only delegated permissions: DeviceManagementManagedDevices.Read.All, DeviceManagementConfiguration.Read.All, DeviceManagementApps.Read.All and DeviceManagementScripts.Read.All. Your administrator may have to approve the app once for the tenant.", "graph permissions role consent sign in profiles"),
             D("needsinstall", Needs, "Installing updates", "The MSI asks for administrator rights. The exe replaces itself, so it needs write access to its folder.", null, "rights msi update"),
         };
 

@@ -1,77 +1,76 @@
 namespace PolicyVice
 {
     using System;
-    using System.Collections.Generic;
     using System.Diagnostics;
     using System.IO;
     using System.Threading;
     using System.Windows.Forms;
 
-    // Signs in to Microsoft Graph with a device code and reads the names of Intune apps, platform scripts and remediations.
+    // Signs in to Microsoft Entra ID with a device code. The sign-in is read-only: it asks for the four Intune read permissions
+    // and nothing else. The window reads names, profiles and the Intune device after this closes with OK.
     public sealed class SignInDialog : PageForm
     {
-        public Dictionary<string, string> Names;
-        public readonly List<string> Problems = new List<string>();
+        // The account that signed in, or null when the dialog was closed before.
+        public Account Account;
+        // Stay signed in was on when the sign-in finished.
+        public bool Stay;
 
         readonly string tenant;
         readonly ManualResetEvent cancel = new ManualResetEvent(false);
         readonly SettingRow codeRow;
         readonly SettingRow statusRow;
         readonly FlatButton bOpen;
+        readonly Toggle stay = new Toggle();
         DeviceCode code;
 
-        public SignInDialog(Theme t, string tenant) : base("Get names from Intune", t)
+        public SignInDialog(Theme t, string tenant) : base("Sign in to Intune", t)
         {
             this.tenant = tenant;
-            Size = new System.Drawing.Size(Dpi.S(680), Dpi.S(520));
+            Size = new System.Drawing.Size(Dpi.S(680), Dpi.S(600));
             bOpen = SmallButton("Copy code and open the sign-in page", delegate { OpenPage(); });
             bOpen.Enabled = false;
             codeRow = new SettingRow(Glyphs.Shield, "Getting a sign-in code…", "", new ButtonStrip(bOpen));
             statusRow = new SettingRow(Glyphs2.Clock, "Status", "Waiting for the sign-in service.", null);
-            SettingRow about = new SettingRow(Glyphs.Info, "What this does",
-                "PolicyVice signs in to Microsoft Graph read-only, with the Microsoft Graph Command Line Tools app (or the client ID set in Settings), and reads only the names of apps, platform scripts and remediations. " +
-                "The names are saved on this computer for this tenant, so they show next time without signing in. The sign-in itself is not saved.", null);
             Add(new SectionTitle("Sign in"));
             Add(codeRow);
             Add(statusRow);
+            if (!Governance.StayForbidden)
+            {
+                stay.On = false;
+                Add(new SettingRow(Glyphs2.Folder, "Stay signed in on this PC",
+                    "Keeps the sign-in for your Windows user, encrypted, so PolicyVice signs in by itself next time. Sign out removes it. Off by default.", stay));
+            }
             Add(new SectionTitle("About"));
-            Add(about);
+            Add(new SettingRow(Glyphs.Info, "What this does",
+                "PolicyVice signs in with the Microsoft Graph Command Line Tools app (or the client ID set in Settings) and asks for four read-only permissions: " +
+                string.Join(", ", SignInConfig.Permissions) + ". " +
+                "It reads the names of apps, scripts and remediations, the Intune profiles that apply to this device and the device itself. It changes nothing in Intune. " +
+                "Names and profiles are saved on this PC for this tenant, so they show next time without signing in.", null));
             FormClosed += delegate { cancel.Set(); };
             Shown += delegate { Start(); };
         }
 
         void Start()
         {
-            string clientId = Graph.ClientId;
+            Account acc = Graph.NewAccount(tenant);
             Thread th = new Thread(delegate ()
             {
                 try
                 {
-                    DeviceCode d = Graph.Start(tenant, clientId);
+                    DeviceCode d = acc.Start();
                     Ui(delegate
                     {
                         code = d;
                         codeRow.Title = "Code: " + d.UserCode;
-                        codeRow.Desc = "Open " + d.VerificationUri + ", enter the code and sign in with an account that can read Intune apps and scripts. The code works for " + (d.ExpiresIn / 60) + " minutes.";
+                        codeRow.Desc = "Open " + d.VerificationUri + ", enter the code and sign in with an account that can read Intune. The code works for " + (d.ExpiresIn / 60) + " minutes.";
                         bOpen.Enabled = true;
                         Show("Waiting for you to sign in…");
                     });
-                    string token = Graph.Wait(tenant, clientId, d, cancel);
-                    Ui(delegate { Show("Signed in. Reading the names of apps, platform scripts and remediations…"); });
-                    List<string> problems = new List<string>();
-                    Dictionary<string, string> found = Graph.ReadNames(token, problems, cancel);
-                    Dictionary<string, string> merged = NameCache.Load(tenant);
-                    foreach (KeyValuePair<string, string> kv in found) merged[kv.Key] = kv.Value;
-                    if (found.Count > 0) NameCache.Save(tenant, merged);
+                    acc.Wait(d, cancel);
                     Ui(delegate
                     {
-                        Problems.AddRange(problems);
-                        if (found.Count == 0)
-                        {
-                            Show("No names could be read." + (problems.Count > 0 ? " " + string.Join(" ", problems.ToArray()) : ""));
-                            return;
-                        }
-                        Names = merged;
+                        Account = acc;
+                        Stay = stay.On && !Governance.StayForbidden;
                         DialogResult = DialogResult.OK;
                         Close();
                     });

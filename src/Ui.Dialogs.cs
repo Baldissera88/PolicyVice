@@ -23,6 +23,7 @@ namespace PolicyVice
             Add(new KeyTable(false,
                 new string[] { "F5", "Read the device again" },
                 new string[] { "Ctrl+F", "Search settings" },
+                new string[] { "Ctrl+K", "Look up a setting in the built-in catalog" },
                 new string[] { "Ctrl+S", "Save a snapshot" },
                 new string[] { "Ctrl+E", "Export an HTML report" },
                 new string[] { "Ctrl+C", "Copy the selected row" },
@@ -32,7 +33,7 @@ namespace PolicyVice
                 new string[] { "F1", "This page" },
                 new string[] { "Esc", "Clear the search, or close this page" }));
             Add(new SectionTitle("Privacy"));
-            Add(new SettingRow(Glyphs.Shield, "PolicyVice only reads", "It writes nothing to the device except its own settings in " + Prefs.Location + " and the files you save. Sync is the one exception: it starts the MDM sync tasks that Windows itself created for each Intune enrollment.", null));
+            Add(new SettingRow(Glyphs.Shield, "PolicyVice only reads", "It writes nothing to the device except its own settings in " + Prefs.Location + " and the files you save. Sync is the one exception: it starts the MDM sync tasks that Windows itself created for each Intune enrollment. With the Entra sign-in it reads from Microsoft Graph with four read-only permissions and changes nothing in Intune.", null));
 
             FlatButton bCopy = new FlatButton("Copy details", Glyphs.Copy);
             bCopy.Dock = DockStyle.Left;

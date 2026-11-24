@@ -190,17 +190,30 @@ namespace PolicyVice
             return s;
         }
 
-        // The changes between the last saved read and a snapshot just read, for the Overview ("since last time").
-        public HistorySummary SinceLast(Snapshot now)
+        // The newest saved read, loaded, or null when there is none. Never throws.
+        public Snapshot Newest(out HistoryEntry entry)
         {
-            HistorySummary s = new HistorySummary();
+            entry = null;
             List<HistoryEntry> all = List();
-            if (all.Count == 0 || now == null) return s;
+            if (all.Count == 0) return null;
             try
             {
-                Snapshot last = Load(all[0]);
+                Snapshot s = Load(all[0]);
+                entry = all[0];
+                return s;
+            }
+            catch (Exception) { return null; }
+        }
+
+        // What changed between an earlier read and a read just made.
+        public static HistorySummary Compare(Snapshot last, DateTime sinceUtc, Snapshot now)
+        {
+            HistorySummary s = new HistorySummary();
+            if (last == null || now == null) return s;
+            try
+            {
                 s.HasPrevious = true;
-                s.SinceUtc = all[0].TakenUtc;
+                s.SinceUtc = sinceUtc;
                 s.NewestUtc = now.TakenUtc;
                 s.Changes = Differ.Compare(last, now, true);
                 foreach (Change c in s.Changes)
@@ -211,8 +224,16 @@ namespace PolicyVice
                     else s.SourceChanged++;
                 }
             }
-            catch (Exception) { s.HasPrevious = false; }
+            catch (Exception) { s = new HistorySummary(); }
             return s;
+        }
+
+        // The changes between the last saved read and a snapshot just read, for the Overview ("since last time").
+        public HistorySummary SinceLast(Snapshot now)
+        {
+            HistoryEntry e;
+            Snapshot last = Newest(out e);
+            return last == null ? new HistorySummary() : Compare(last, e.TakenUtc, now);
         }
     }
 }

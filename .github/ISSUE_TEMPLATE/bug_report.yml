@@ -1,0 +1,60 @@
+name: Bug report
+description: Something in PolicyVice does not work as it should.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help > Report a problem in PolicyVice fills in this form for you. Do not put tenant, domain, machine or user names, IDs or links here unless they are needed. Attach log lines or a snapshot yourself, after you have looked through them.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What PolicyVice did, or the message it showed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      placeholder: |
+        1. Open the Settings tab
+        2. ...
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: PolicyVice version
+      placeholder: "2.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 Enterprise 24H2, build 26100.2605"
+    validations:
+      required: false
+  - type: input
+    id: mode
+    attributes:
+      label: What was open
+      description: The demo data, a snapshot file, or this device.
+    validations:
+      required: false
+  - type: textarea
+    id: errors
+    attributes:
+      label: Last errors in PolicyVice
+      description: The errors PolicyVice showed in this session, newest first.
+      render: text
+    validations:
+      required: false

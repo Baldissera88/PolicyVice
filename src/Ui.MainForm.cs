@@ -97,6 +97,8 @@ namespace PolicyVice
         public MainForm(string openFile, bool demoMode)
         {
             demo = demoMode;
+            demoSignedIn = !Program.Start.SignedOut;
+            OverviewExtras.Register();
             Safe.Reporter = delegate (Exception ex) { ProblemLog.Add(DateTime.Now, ex.GetType().Name + ": " + ex.Message); Status("That did not work: " + ex.Message); };
             Safe.Status = delegate (string s) { Status(s); };
             Text = "PolicyVice";
@@ -120,6 +122,7 @@ namespace PolicyVice
             Controls.Add(statusBar);
             theme = Theme.Named(Program.ThemeOverride ?? Theme.SavedName());
             ApplyTheme();
+            UpdateAccountButton();
             tabs.SelectedChanged += Safe.Wrap(delegate { ShowView(); });
             if (!Prefs.GetBool("OpenOnOverview", true) && Program.Start.Shot == null) tabs.Selected = TabSettings;
             ShowView();
@@ -274,7 +277,7 @@ namespace PolicyVice
         // Shorter tab names for a narrow window.
         static string ShortTab(string text)
         {
-            return text.Replace("Intune apps and scripts", "Intune").Replace("Policy registry", "Registry").Replace("Access denied", "Denied").Replace("MDM events", "Events").Replace("Enrollments", "Enroll");
+            return text.Replace("Intune profiles", "Profiles").Replace("Intune apps and scripts", "Intune").Replace("Policy registry", "Registry").Replace("Access denied", "Denied").Replace("MDM events", "Events").Replace("Enrollments", "Enroll");
         }
 
         // The counts shrink a little in a narrow window, so all of them stay in view.
@@ -393,6 +396,7 @@ namespace PolicyVice
             themed.Add(clear);
             fl.Controls.Add(clear);
             filters.Controls.Add(fl);
+            // The chip of a profile filter and Copy for ticket come from BuildProfiles, which runs last.
             // A narrow window gives the boxes less room, so the Clear filters button stays in view.
             fl.Resize += delegate
             {
@@ -409,6 +413,7 @@ namespace PolicyVice
             val.Fill = true;
             settings.Grid.Columns[1].DefaultCellStyle.Font = Fonts.Mono;
             settings.Col("Source", 96, delegate (PolicySetting p) { return p.Source; });
+            settings.Col("Intune profile", 170, delegate (PolicySetting p) { return ProfileView.Column(p); }).Fill = true;
             settings.Col("Findings", 104, delegate (PolicySetting p) { return Kinds(p); });
             settings.Col("Area", 150, delegate (PolicySetting p) { return p.AreaName; }).Fill = true;
             settings.Col("Scope", 62, delegate (PolicySetting p) { return p.Scope; });
@@ -416,7 +421,7 @@ namespace PolicyVice
             settings.ForeColor = delegate (PolicySetting p)
             {
                 if (p.Has(FindingKinds.Conflict) || p.Has(FindingKinds.Error)) return theme.ErrFg;
-                if (p.Has(FindingKinds.Orphan) || p.Has(FindingKinds.Unmanaged)) return theme.WarnFg;
+                if (p.Has(FindingKinds.Orphan) || p.Has(FindingKinds.Unmanaged) || p.Has(FindingKinds.SetTwice)) return theme.WarnFg;
                 return Color.Empty;
             };
             settings.SelectionChanged += delegate { ShowSetting(settings.Current); Visited(); };
@@ -576,6 +581,9 @@ namespace PolicyVice
             themed.Add(changes);
             themed.Add(registry);
             themed.Add(denied);
+            BuildProfiles();
+            fl.Controls.Add(bProfileFilter);
+            filters.Controls.Add(bTicket);
         }
 
         Control Split(Control grid, RichTextBox detail, Control top)
@@ -710,12 +718,16 @@ namespace PolicyVice
             foreach (Control v in views) Recolor(v, t);
             search.BackColor = t.Field;
             search.ForeColor = t.Text;
-            foreach (ComboBox c in new ComboBox[] { scopeBox, layerBox, sourceBox, kindBox })
+            foreach (ComboBox c in new ComboBox[] { scopeBox, layerBox, sourceBox, kindBox, profileKind })
             {
                 c.BackColor = t.Field;
                 c.ForeColor = t.Text;
             }
-            foreach (RichTextBox r in new RichTextBox[] { settingDetail, eventDetail, changeDetail, imeDetail })
+            profileSearch.BackColor = t.Field;
+            profileSearch.ForeColor = t.Text;
+            profileRead.BackColor = t.Bg;
+            profileRead.ForeColor = t.Text3;
+            foreach (RichTextBox r in new RichTextBox[] { settingDetail, eventDetail, changeDetail, imeDetail, profileDetail })
             {
                 r.BackColor = t.Card;
                 r.ForeColor = t.Text;
@@ -732,6 +744,7 @@ namespace PolicyVice
             ShowEvent(events.Current);
             ShowChange(changes.Current);
             ShowIme(ime.Current);
+            ShowProfile(profiles.Current);
             Invalidate(true);
         }
 
@@ -806,7 +819,26 @@ namespace PolicyVice
             {
                 Snapshot s = null;
                 Exception err = null;
-                try { s = demo ? Demo.Build(variant) : Program.CollectLive(days); }
+                bool demoIntune = demoSignedIn;
+                try
+                {
+                    if (demo)
+                    {
+                        s = Demo.Build(variant, demoIntune);
+                        sinceLast = Demo.Since(s);
+                    }
+                    else
+                    {
+                        s = Program.CollectLive(days);
+                        // Not signed in: what was saved for this tenant the last time.
+                        if (!Governance.SignInOff)
+                        {
+                            try { if (GraphIntune.ApplyCached(s)) ProfileMatcher.AddSetTwiceFindings(s); }
+                            catch (Exception) { }
+                        }
+                        KeepHistory(s, fromWatch);
+                    }
+                }
                 catch (Exception ex) { err = ex; }
                 try
                 {
@@ -829,7 +861,18 @@ namespace PolicyVice
                 {
                     Snapshot before = snap != null && snapFile == null ? snap : null;
                     snapFile = null;
+                    // Signed in: the newest read from Intune shows at once, and a new read follows.
+                    if (!demo && SignedIn && lastIntune != null && lastIntune.Device != null) IntuneState.Apply(s, lastIntune);
                     Bind(s);
+                    if (!demo && !fromWatch && Program.Start.Shot == null)
+                    {
+                        if (SignedIn) StartIntuneRead(false);
+                        else if (!silentTried)
+                        {
+                            silentTried = true;
+                            TrySilentSignIn();
+                        }
+                    }
                     // While Watch is on, every read is compared, so a manual refresh does not hide changes.
                     if (before != null && (fromWatch || watcher != null)) RecordWatch(before, s);
                 }
@@ -878,7 +921,7 @@ namespace PolicyVice
             int failed = 0;
             foreach (ImeItem i in s.Intune) if (i.Failed) failed++;
             cFailed.Count = failed;
-            deviceView.SetItems(s.Device.Items, s.Computer + (snapFile != null ? " (snapshot " + Path.GetFileName(snapFile) + ")" : ""));
+            deviceView.SetItems(IntuneState.DeviceItems(s), DeviceTitle(s));
             BindKinds(s);
             BindIntune();
             cEnroll.Count = s.Enrollments.Count;
@@ -889,6 +932,7 @@ namespace PolicyVice
             cOrphan.Count = s.Count(FindingKinds.Orphan);
             cUnmanaged.Count = s.Count(FindingKinds.Unmanaged);
             foreach (Control c in chips.Controls) c.Invalidate();
+            BindProfiles();
             BindSettings();
             events.SetRows(new List<MdmError>(s.Errors));
             enrollments.SetRows(new List<Enrollment>(s.Enrollments));
@@ -905,6 +949,7 @@ namespace PolicyVice
             tabs.SetText(TabEvents, "MDM events (" + s.Errors.Count + ")");
             tabs.SetText(TabDenied, "Access denied (" + s.AccessDenied.Count + ")");
             BindChanges();
+            UpdateAccountButton();
             RefreshOverview();
             Visited();
             if (Program.Start.Shot != null && !shotStarted) BeginInvoke((MethodInvoker)delegate { Shot(); });
@@ -917,6 +962,7 @@ namespace PolicyVice
         void QuickFilter(string finding, string layer, string source)
         {
             findingFilter = finding;
+            ClearProfileFilter();
             layerBox.SelectedIndex = layer == null ? 0 : layerBox.Items.IndexOf(layer);
             sourceBox.SelectedIndex = source == null ? 0 : sourceBox.Items.IndexOf(source);
             cConflict.Selected = finding == FindingKinds.Conflict;
@@ -944,8 +990,17 @@ namespace PolicyVice
                 if (layer != null && p.Layer != layer) continue;
                 if (source != null && p.Source != source) continue;
                 if (findingFilter != null && !p.Has(findingFilter)) continue;
+                if (profileFilterId != null && !ProfileView.Uses(p, profileFilterId)) continue;
                 if (q.Length > 0 && !Matches(p, q)) continue;
                 list.Add(p);
+            }
+            // The column shows when Intune data was read or saved for this device.
+            settings.Grid.Columns[3].Visible = IntuneState.Has(snap);
+            bProfileFilter.Visible = profileFilterId != null;
+            if (profileFilterId != null)
+            {
+                bProfileFilter.Text = "Profile: " + Txt.Short(profileFilterName ?? "", 30) + "  \u00D7";
+                bProfileFilter.AutoWidth();
             }
             settings.SetRows(list);
             string filter = findingFilter != null ? findingFilter.ToLowerInvariant() + " " : "";
@@ -1080,30 +1135,6 @@ namespace PolicyVice
             return e.ProviderName + (string.IsNullOrEmpty(e.Upn) ? "" : " · " + e.Upn);
         }
 
-        void GetNames()
-        {
-            if (snap == null) return;
-            if (Governance.SignInOff)
-            {
-                Status("Your organization has turned off sign-in with the policy value " + Governance.DisableSignIn + ".");
-                return;
-            }
-            if (demo)
-            {
-                Status("Names from Intune are not available with demo data.");
-                return;
-            }
-            string tenant = snap.Device.Get("Tenant ID");
-            using (SignInDialog d = new SignInDialog(theme, tenant))
-            {
-                d.ShowDialog(this);
-                if (d.Names == null) return;
-                int n = NameCache.Apply(snap.Intune, d.Names);
-                BindIntune();
-                Status(n + " apps and scripts named from Intune. " + d.Names.Count + " names saved for next time." + (d.Problems.Count > 0 ? " Not read: " + string.Join("; ", d.Problems.ToArray()) : ""));
-            }
-        }
-
         void Status(string text)
         {
             statusLeft.Text = text;
@@ -1179,6 +1210,27 @@ namespace PolicyVice
                 Section(r, "Findings");
                 foreach (Finding f in p.Findings)
                     Line(r, f.Kind, f.Kind == FindingKinds.Conflict || f.Kind == FindingKinds.Error ? theme.ErrFg : theme.WarnFg, f.Message);
+            }
+            if (p.Profiles != null && p.Profiles.Count > 0)
+            {
+                Section(r, "Intune profiles");
+                foreach (ProfileRef pr in p.Profiles)
+                    Line(r, pr.StateText ?? ProfileStates.Text(pr.State), StateColor(theme, pr.State), pr.ProfileName + " · " + pr.Kind + (string.IsNullOrEmpty(pr.Value) ? "" : " = " + Txt.Short(pr.Value, 80)));
+                if (ProfileMatcher.SetTwice(p))
+                {
+                    r.SelectionFont = Fonts.Ui;
+                    r.SelectionColor = theme.WarnFg;
+                    r.AppendText((ProfileMatcher.ValuesDiffer(p) ? "These profiles give different values. Intune does not say which one wins, so check that they agree." : "More than one profile sets this. Remove one, so the setting has a single owner.") + "\n");
+                }
+            }
+            else if (p.Layer == Layers.Mdm && p.Source == Sources.Intune && !Governance.SignInOff && snap != null && snapFile == null)
+            {
+                Section(r, "Intune profiles");
+                r.SelectionFont = Fonts.Ui;
+                r.SelectionColor = theme.Text3;
+                r.AppendText(IntuneState.Has(snap)
+                    ? "No profile that PolicyVice can read sets this. Template profiles and some endpoint security policies are not matched to single settings.\n"
+                    : "Sign in (top right) to see which Intune profile sets this.\n");
             }
             Section(r, "Setting");
             Field(r, "Value", p.Value, true);
@@ -1460,6 +1512,7 @@ namespace PolicyVice
         {
             ContextMenuStrip m = NewMenu();
             Item(m, "HTML report…  (Ctrl+E)", delegate { ExportHtml(); }).Enabled = snap != null;
+            Item(m, "Copy for ticket (this device)", delegate { CopyTicketForDevice(); }).Enabled = snap != null;
             Item(m, "CSV of all settings…", delegate
             {
                 if (snap == null) return;
@@ -1491,7 +1544,15 @@ namespace PolicyVice
             if (!string.IsNullOrEmpty(p.CspUri)) Menus.Add(m, "Copy CSP URI", delegate { Menus.Copy(p.CspUri); });
             Menus.Add(m, "Copy registry path", delegate { Menus.Copy(p.RegistryPath); });
             Menus.Add(m, "Copy details", delegate { Menus.Copy(settingDetail.Text.Trim()); });
+            Menus.Add(m, "Copy for ticket", delegate { CopyTicketForSetting(p); });
             Menus.Separator(m);
+            if (p.Layer == Layers.Mdm) Menus.Add(m, "Look up in the catalog", delegate { OpenLookup(p.Area + "/" + p.Name); });
+            if (p.Profiles != null && p.Profiles.Count > 0)
+                foreach (ProfileRef pr in p.Profiles)
+                {
+                    ProfileRef pref = pr;
+                    Menus.Add(m, "Show profile: " + Txt.Short(pr.ProfileName ?? "", 40), delegate { ShowProfileById(pref.ProfileId); });
+                }
             Menus.Add(m, "Open MDM events in LogVice", delegate { OpenInLogVice(LogViceLink.MdmAdmin); });
         }
 
@@ -1600,8 +1661,10 @@ namespace PolicyVice
                 };
                 d.ShowDialog(this);
                 if (d.RestartRequested) { RestartElevated(); return; }
+                if (d.SignedOut) SignOut();
                 if (d.DaysChanged && snapFile == null) Reload(false);
                 bNames.Visible = !Governance.SignInOff;
+                UpdateAccountButton();
             }
         }
 
@@ -1727,6 +1790,7 @@ namespace PolicyVice
                     case Keys.Alt | Keys.Left: GoBack(); return true;
                     case Keys.Alt | Keys.Right: GoForward(); return true;
                     case Keys.Control | Keys.F: tabs.Selected = TabSettings; search.Focus(); search.SelectAll(); return true;
+                    case Keys.Control | Keys.K: OpenLookup(null); return true;
                     case Keys.Control | Keys.S: SaveSnapshot(); return true;
                     case Keys.Control | Keys.E: ExportHtml(); return true;
                     case Keys.Escape:
@@ -1771,6 +1835,7 @@ namespace PolicyVice
             Prefs.Set("Bounds", r.X + "," + r.Y + "," + r.Width + "," + r.Height);
             Prefs.Set("Maximized", WindowState == FormWindowState.Maximized ? "1" : "0");
             try { if (watcher != null) watcher.Dispose(); } catch (Exception) { }
+            try { intuneCancel.Set(); } catch (Exception) { }
             base.OnFormClosing(e);
         }
     }

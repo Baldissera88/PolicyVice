@@ -17,6 +17,9 @@ namespace PolicyVice
             ctx.NowUtc = DateTime.UtcNow;
             ctx.Demo = demo;
             ctx.FromFile = snapFile != null;
+            ctx.Since = snapFile == null ? sinceLast : null;
+            ctx.SignedIn = SignedIn;
+            ctx.SignInOff = Governance.SignInOff;
             OverviewData o = OverviewBuilder.From(ctx);
             // The page is only made again when it says something different, so it does not jump while the user scrolls.
             string sig = OverviewBuilder.Signature(o);
@@ -51,8 +54,11 @@ namespace PolicyVice
                         foreach (MdmError e in events.Rows) if (e.Time.Ticks == ticks && e.EventId == id) { events.Select(e); events.Grid.Focus(); break; }
                     break;
                 case "filter":
-                    if (l.Arg == FindingKinds.Conflict || l.Arg == FindingKinds.Error || l.Arg == FindingKinds.Orphan || l.Arg == FindingKinds.Unmanaged) QuickFilter(l.Arg, null, null);
+                    if (l.Arg == FindingKinds.Conflict || l.Arg == FindingKinds.Error || l.Arg == FindingKinds.Orphan || l.Arg == FindingKinds.Unmanaged || l.Arg == FindingKinds.SetTwice) QuickFilter(l.Arg, null, null);
                     break;
+                case "history": ShowHistory(); break;
+                case "profile": ShowProfileById(l.Arg); break;
+                case "signin": SignIn(); break;
                 case "settings": OpenSettings(); break;
                 case "help": HelpMenu(); break;
                 case "about": About(); break;
@@ -74,6 +80,8 @@ namespace PolicyVice
         {
             ContextMenuStrip m = Menus.New(theme);
             helpMenu = m;
+            Menus.Add(m, "Look up a setting…  (Ctrl+K)", delegate { OpenLookup(null); });
+            Menus.Separator(m);
             Menus.Add(m, "PolicyVice on GitHub", delegate { OpenUrl("https://github.com/" + Updater.Repo); });
             Menus.Separator(m);
             Menus.Add(m, "Report a problem…", delegate { OpenProblem(); });

@@ -134,7 +134,36 @@ namespace PolicyVice
         const string Pm = @"HKLM\SOFTWARE\Microsoft\PolicyManager";
         const string Sid = "S-1-12-1-2754031901-1290781185-3107561857-2981237123";
 
+        const string IntuneDeviceId = "b7c4e1a2-9d3f-4e6b-8a5c-1f2e3d4c5b6a";
+        const string EntraDeviceId = "3f9e2c41-7b6a-4d58-a1e3-52c7d9f0b8a6";
+
+        // Dates in the demo are worked out from the clock, so they always look recent.
+        static DateTime Now()
+        {
+            DateTime n = DateTime.Now;
+            return new DateTime(n.Year, n.Month, n.Day, n.Hour, n.Minute, 0, DateTimeKind.Local);
+        }
+
+        // The device with the Intune data of a signed-in account.
         public static Snapshot Build(int variant)
+        {
+            return Build(variant, true);
+        }
+
+        // Adds the made-up Intune data to a demo snapshot, as a sign-in does.
+        public static void AddIntune(Snapshot s)
+        {
+            DemoIntune.Build(s, Now().ToUniversalTime(), IntuneDeviceId, EntraDeviceId);
+        }
+
+        // What changed since the last read, for the Overview: the other variant of the demo is "last time".
+        public static HistorySummary Since(Snapshot now)
+        {
+            Snapshot last = Build(1, false);
+            return History.Compare(last, DateTime.UtcNow.AddHours(-20), now);
+        }
+
+        public static Snapshot Build(int variant, bool intune)
         {
             MemoryRegistry r = new MemoryRegistry();
             string e = @"HKLM\SOFTWARE\Microsoft\Enrollments\" + Intune;
@@ -211,7 +240,7 @@ namespace PolicyVice
             gp.Add(@"Software\Policies\Microsoft\FVE", "EncryptionMethodWithXtsOs", "7", "Baseline - BitLocker", 1);
             gp.Add(@"Software\Policies\Microsoft\Windows\Personalization", "NoLockScreenCamera", "1", "Baseline - Security", 1);
 
-            DateTime now = new DateTime(2026, 11, 8, 21, 40, 0);
+            DateTime now = Now();
             MemoryEvents ev = new MemoryEvents();
             ev.Add(now.AddHours(-2), 404, "Error", "MDM ConfigurationManager: Command failure status. Configuration Source ID: (" + Intune + "), Enrollment Name: (MDMDeviceWithAAD), Provider Name: (Policy), Command Type: (CmdType_Add), CSP URI: (./Device/Vendor/MSFT/Policy/Config/Defender/EnableNetworkProtection), Result: (The data is invalid.).");
             ev.Add(now.AddHours(-2), 404, "Error", "MDM ConfigurationManager: Command failure status. Configuration Source ID: (" + Intune + "), Enrollment Name: (MDMDeviceWithAAD), Provider Name: (Policy), Command Type: (CmdType_Add), CSP URI: (./Device/Vendor/MSFT/Policy/Config/Update/ConfigureDeadlineForQualityUpdates), Result: (The parameter is incorrect.).");
@@ -243,34 +272,44 @@ namespace PolicyVice
             o.NowUtc = now.AddMinutes(variant).ToUniversalTime();
             Snapshot s = Collector.Collect(r, gp, ev, c, o);
             // The demo registry has no join or ConfigMgr keys, so show a complete sample device instead.
-            s.Device = SampleDevice();
+            s.Device = SampleDevice(now);
             if (s.Notes != null) s.Notes.Clear();
             if (s.Intune == null || s.Intune.Count == 0) s.Intune = SampleIntune(now);
+            if (intune) DemoIntune.Build(s, now.ToUniversalTime(), IntuneDeviceId, EntraDeviceId);
             return s;
         }
 
-        static DeviceInfo SampleDevice()
+        static string Stamp(DateTime t)
+        {
+            return t.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        // The group and label names are the ones the real Device tab uses.
+        static DeviceInfo SampleDevice(DateTime now)
         {
             DeviceInfo d = new DeviceInfo();
             d.Add("Device", "Computer name", "CONTOSO-PC042");
             d.Add("Device", "Manufacturer", "LENOVO");
             d.Add("Device", "Model", "ThinkPad T14s Gen 4 (21F8)");
             d.Add("Device", "Serial number", "PF4X2K9Q");
-            d.Add("Device", "Windows", "Windows 11 Enterprise 25H2 (26200.7171)");
-            d.Add("Device", "Last boot", "2026-11-08 07:52:13");
-            d.Add("Join", "Join type", "Microsoft Entra hybrid joined");
-            d.Add("Join", "Domain", "contoso.local");
-            d.Add("Join", "Tenant", "Contoso Ltd (contoso.onmicrosoft.com)");
-            d.Add("Join", "Tenant ID", "8a1b3c2d-4e5f-4a6b-9c8d-7e6f5a4b3c2d");
-            d.Add("Join", "Entra device ID", "3f9e2c41-7b6a-4d58-a1e3-52c7d9f0b8a6");
-            d.Add("Join", "Primary refresh token", "Yes, issued 2026-11-08 07:53");
-            d.Add("MDM", "MDM authority", "Intune");
+            d.Add("Device", "Windows", "Windows 11 Enterprise");
+            d.Add("Device", "Edition", "Enterprise");
+            d.Add("Device", "Version", "25H2");
+            d.Add("Device", "Build", "26200.7171");
+            d.Add("Device", "Last boot", Stamp(now.AddHours(-13)));
+            d.Add("Device", "Join type", "Microsoft Entra hybrid joined");
+            d.Add("Device", "Domain", "contoso.local");
+            d.Add("Microsoft Entra ID", "Tenant ID", "8a1b3c2d-4e5f-4a6b-9c8d-7e6f5a4b3c2d");
+            d.Add("Microsoft Entra ID", "Tenant name", "Contoso Ltd");
+            d.Add("Microsoft Entra ID", "Device ID", EntraDeviceId);
+            d.Add("Microsoft Entra ID", "Join user", "anna.hansen@contoso.com");
+            d.Add("Microsoft Entra ID", "Identity provider", "contoso.com");
+            d.Add("MDM", "Intune enrollment", Intune);
             d.Add("MDM", "Enrolled user", "anna.hansen@contoso.com");
-            d.Add("MDM", "Enrollment ID", Intune);
-            d.Add("MDM", "Enrollment type", "Automatic enrollment with Entra ID (device credential)");
-            d.Add("MDM", "MDM device ID", "b7c4e1a2-9d3f-4e6b-8a5c-1f2e3d4c5b6a");
-            d.Add("MDM", "Last successful sync", "2026-11-08 21:12:40");
-            d.Add("MDM", "Co-management", "Enabled. Workloads: compliance policies, Windows Update policies, device configuration");
+            d.Add("MDM", "Intune device ID", IntuneDeviceId);
+            d.Add("MDM", "Last successful sync", Stamp(now.AddMinutes(-28)));
+            d.Add("MDM", "Last sync attempt", Stamp(now.AddMinutes(-28)));
+            d.Add("Configuration Manager", "Co-management", "Enabled. Workloads: compliance policies, Windows Update policies, device configuration");
             d.Add("Intune Management Extension", "Version", "1.93.105.0");
             d.Add("Intune Management Extension", "Service", "Running");
             d.Add("Intune Management Extension", "Logs", @"C:\ProgramData\Microsoft\IntuneManagementExtension\Logs");

@@ -58,16 +58,21 @@ How a release is made. The author builds and tests on the PC, then publishes a G
 
 ## Screenshots
 
-The pictures in `README.md` come from the app itself, with made-up data for CONTOSO-LT0417. Take them again when the look of PolicyVice changes. Build first, then run from the folder with `PolicyVice.exe`:
+The pictures in `README.md` come from the app itself, with made-up data for CONTOSO-LT0417. Take them again when the look of PolicyVice changes. Build first, then run from the folder with `PolicyVice.exe`. The screen must be large, or the window is cut off:
 
 ```sh
-xvfb-run -a mono PolicyVice.exe --demo --theme vice --size 1400x860 --shot docs/images/overview-vice.png
-xvfb-run -a mono PolicyVice.exe --demo --theme vice --size 1400x860 --tab 2 --shot docs/images/settings-vice.png
-xvfb-run -a mono PolicyVice.exe --demo --theme dark --size 1400x860 --shot docs/images/overview-dark.png
-xvfb-run -a mono PolicyVice.exe --demo --theme terminal --size 1400x860 --shot docs/images/overview-terminal.png
+X='xvfb-run -a -s "-screen 0 1920x1600x24" mono PolicyVice.exe --demo'
+eval $X --theme vice --size 1480x1350 --shot docs/images/policyvice-overview.png
+eval $X --theme vice --size 1480x860 --tab settings --select "AllowRealtimeMonitoring" --shot docs/images/policyvice-settings.png
+eval $X --theme vice --size 1480x860 --tab profiles --select "Update ring" --shot docs/images/policyvice-profiles.png
+eval $X --theme vice --size 1480x1130 --tab device --shot docs/images/policyvice-device.png
+eval $X --theme vice --size 1040x640 --page lookup --select "AllowRealtime" --shot docs/images/policyvice-lookup.png
+eval $X --theme vice --size 1040x700 --page settings --select names --shot docs/images/policyvice-settings-names.png
+eval $X --theme vice --size 760x700 --shot docs/images/policyvice-narrow.png
+eval $X --theme vice --size 1480x860 --signedout --tab profiles --shot docs/images/policyvice-signedout.png
 ```
 
-Use `--theme light`, `amber` and `synthwave` for the other themes. `--tab <n>` picks a tab. `--page` picks a window or a page: `about`, `settings` (with `--select <subject>`, for example `--select "Updates"`), `help`, `help-problem`, `help-feature`, `help-author` and `update`. A run with `--shot` saves nothing to the registry and makes no update check. Look at each picture before you commit it, and remove pictures that no page links to.
+Use `--theme light`, `dark`, `terminal`, `amber` and `synthwave` for the theme pictures. `--tab <name or number>` picks a tab, and `--select` picks a setting or a profile on it. `--page` picks a window or a page: `about`, `settings` (with `--select <subject>`: `general`, `reading`, `names`, `updates`, `logvice`, `data` or `needs`), `lookup` (with `--select <query>`), `account`, `help`, `help-problem`, `help-feature`, `help-author` and `update`. `--signedout` shows the demo as if nobody had signed in. A run with `--shot` saves nothing to the registry and makes no update check. Look at each picture before you commit it, and remove pictures that no page links to.
 
 ## Before a release: checklist
 

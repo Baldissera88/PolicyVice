@@ -12,6 +12,8 @@ namespace PolicyVice
     {
         public string Shot, Page, Select, TabName;
         public int Tab = -1;
+        // --signedout: the demo starts without the Intune sign-in.
+        public bool SignedOut;
         public System.Drawing.Size Size;
     }
 
@@ -206,6 +208,7 @@ namespace PolicyVice
                     }
                     else if (low == "--shot" && i + 1 < args.Length) Start.Shot = args[++i];
                     else if (low == "--page" && i + 1 < args.Length) Start.Page = args[++i];
+                    else if (low == "--signedout") Start.SignedOut = true;
                     else if (low == "--select" && i + 1 < args.Length) Start.Select = args[++i];
                     else if (low == "--tab" && i + 1 < args.Length)
                     {
@@ -305,6 +308,7 @@ namespace PolicyVice
             new string[] { "/report <file.html>", "Save an HTML report of this device" },
             new string[] { "/csv <file.csv>", "Save all settings as CSV" },
             new string[] { "/diff <a.json> <b.json>", "Compare two snapshots. Add /out <file.html> for a report" },
+            new string[] { "/explain <name>", "Look a setting up in the built-in catalog. Add /out <file.txt> to write it to a file" },
             new string[] { "/days <n>", "Days of MDM events to read (default 7)" },
             new string[] { "/checkupdate", "Ask GitHub if there is a newer PolicyVice" },
             new string[] { "--demo", "Open the window with sample data" },
@@ -317,7 +321,7 @@ namespace PolicyVice
             Console.WriteLine();
             foreach (string[] h in Help) Console.WriteLine("  " + h[0].PadRight(32) + h[1]);
             Console.WriteLine();
-            Console.WriteLine("Exit codes: 0 done, 1 error, 2 findings were found (for /snapshot, /report and /csv)");
+            Console.WriteLine("Exit codes: 0 done, 1 error or nothing found (/explain), 2 findings were found (for /snapshot, /report and /csv)");
         }
 
         static int CheckUpdate()
@@ -339,7 +343,7 @@ namespace PolicyVice
 
         public static int Run(string[] args)
         {
-            string snapshot = null, report = null, csv = null, out_ = null;
+            string snapshot = null, report = null, csv = null, out_ = null, explain = null;
             bool checkUpdate = false;
             List<string> diff = new List<string>();
             int days = 7;
@@ -354,6 +358,7 @@ namespace PolicyVice
                         case "report": report = Next(args, ref i); break;
                         case "csv": csv = Next(args, ref i); break;
                         case "out": out_ = Next(args, ref i); break;
+                        case "explain": explain = Next(args, ref i); break;
                         case "days": days = int.Parse(Next(args, ref i)); break;
                         case "checkupdate": checkUpdate = true; break;
                         case "diff": diff.Add(Next(args, ref i)); diff.Add(Next(args, ref i)); break;
@@ -364,6 +369,7 @@ namespace PolicyVice
                     }
                 }
                 if (checkUpdate) return CheckUpdate();
+                if (explain != null) return Explain(explain, out_);
                 if (diff.Count == 2)
                 {
                     Snapshot a = Snapshot.Load(diff[0]), b = Snapshot.Load(diff[1]);
@@ -394,6 +400,20 @@ namespace PolicyVice
                 Console.Error.WriteLine("PolicyVice: " + ex.Message);
                 return 1;
             }
+        }
+
+        // The catalog lookup of /explain. It needs no administrator rights and does not read the device.
+        static int Explain(string query, string outFile)
+        {
+            string text = Lookup.Explain(CspCatalog.Embedded(), query, null);
+            if (text == null)
+            {
+                Console.Error.WriteLine("PolicyVice: no setting found for \"" + query + "\".");
+                return 1;
+            }
+            if (outFile != null) File.WriteAllText(outFile, text + "\r\n", new System.Text.UTF8Encoding(false));
+            else Console.WriteLine(text);
+            return 0;
         }
 
         public static string Title(Snapshot s)
