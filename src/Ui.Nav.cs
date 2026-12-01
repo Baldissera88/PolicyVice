@@ -33,6 +33,7 @@ namespace PolicyVice
         // Remembers where the user is, for Back and Forward.
         void Visited()
         {
+            UpdateCrumb();
             if (navigating) return;
             nav.Go(new NavEntry(CurrentTab, SelectedKey()));
         }

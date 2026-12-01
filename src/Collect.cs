@@ -125,15 +125,22 @@ namespace PolicyVice
             {
                 string p = Enrollments + "\\" + id;
                 RegValue provider = reg.Get(p, "ProviderID");
-                if (provider == null || string.IsNullOrEmpty(provider.Data)) continue;
+                RegValue type = reg.Get(p, "EnrollmentType");
+                bool noProvider = provider == null || string.IsNullOrEmpty(provider.Data);
+                // Without a ProviderID and an EnrollmentType there is nothing to name (Context, Status, ...).
+                if (noProvider && type == null) continue;
                 Enrollment e = new Enrollment();
                 e.Id = id;
-                e.ProviderId = provider.Data;
+                e.ProviderId = noProvider ? null : provider.Data;
                 e.Upn = Str(reg.Get(p, "UPN"));
                 e.EnrollmentType = Int(reg.Get(p, "EnrollmentType"));
                 e.EnrollmentState = Int(reg.Get(p, "EnrollmentState"));
                 e.DiscoveryUrl = Str(reg.Get(p, "DiscoveryServiceFullURL"));
-                s.Enrollments.Add(e);
+                // Type 32 names the Windows Update deployment service, which sets Update values. Other enrollments without a
+                // ProviderID are Windows' own and are kept apart, so they are not counted as MDM enrollments.
+                e.Internal = noProvider && e.EnrollmentType != 32;
+                if (e.Internal) s.InternalEnrollments.Add(e);
+                else s.Enrollments.Add(e);
             }
         }
 
@@ -232,7 +239,7 @@ namespace PolicyVice
                             if (e == null)
                             {
                                 c.Source = Sources.Unknown;
-                                c.Detail = "provider " + provider + ", not an MDM enrollment on this device";
+                                c.Detail = "provider " + Names.ProviderLabel(s, provider) + " [" + provider + "], not an MDM enrollment on this device";
                             }
                             else
                             {
@@ -266,13 +273,13 @@ namespace PolicyVice
                 if (e != null)
                 {
                     p.Source = e.IsIntune ? Sources.Intune : Sources.OtherMdm;
-                    p.SourceDetail = string.IsNullOrEmpty(e.Upn) ? (e.IsIntune ? e.Id : e.ProviderId) : e.Upn;
+                    p.SourceDetail = string.IsNullOrEmpty(e.Upn) ? (e.IsIntune ? e.Id : (string.IsNullOrEmpty(e.ProviderId) ? e.ProviderName : e.ProviderId)) : e.Upn;
                 }
                 else if (!string.IsNullOrEmpty(winner))
                 {
                     // A provider GUID that is not an enrollment. PolicyManager has providers that are not MDM servers.
                     p.Source = Sources.Unknown;
-                    p.SourceDetail = "Provider " + winner + " (not an MDM enrollment on this device)";
+                    p.SourceDetail = "Provider " + Names.ProviderLabel(s, winner) + " [" + winner.Trim('{', '}') + "] (not an MDM enrollment on this device)";
                 }
                 else
                 {
@@ -280,7 +287,15 @@ namespace PolicyVice
                     p.SourceDetail = p.Contributions.Count > 1 ? "Several providers set it and no winning provider is recorded" : null;
                 }
                 if (p.Contributions.Count == 0 && providersComplete)
-                    p.Add(FindingKinds.Orphan, "Set in PolicyManager\\current, but no provider under PolicyManager\\providers sets it. A removed profile or enrollment may have left it behind.");
+                {
+                    // An enrollment that is still on this device and named as the winner is not a leftover: its copy under providers is
+                    // just not there. Anything else is left behind, with the reason as far as the evidence goes.
+                    string why = Owners.OrphanText(p, s);
+                    string leftAtDefault = LeftAtDefault(reg, p);
+                    if (leftAtDefault != null) p.SourceDetail = leftAtDefault;
+                    else if (why != null) p.Add(FindingKinds.Orphan, why);
+                    else p.SourceDetail = (p.SourceDetail ?? "") + " (its copy under PolicyManager\\providers was not found)";
+                }
             }
         }
 
@@ -426,6 +441,7 @@ namespace PolicyVice
                 AddRoots(roots, @"HKU\" + sid, @"HKU\" + sid, "User", sid, u);
             }
 
+            bool ccm = reg.SubKeys(@"HKLM\SOFTWARE\Microsoft\CCM").Length > 0;
             int budget = MaxRegistryValues;
             foreach (PolicyRoot root in roots)
             {
@@ -464,6 +480,7 @@ namespace PolicyVice
 
                     List<RsopValue> rows;
                     PolicySetting m = null;
+                    OwnerVerdict verdict = null;
                     if (rt.Gp.Gpo != null && rt.Gp.Gpo.TryGetValue(polKey + "|" + name, out rows) && rows.Count > 0)
                     {
                         p.Source = Sources.GroupPolicy;
@@ -491,6 +508,16 @@ namespace PolicyVice
                         c.Wins = true;
                         p.Contributions.Add(c);
                     }
+                    else if ((verdict = Owners.Classify(OwnerFor(reg, rt, polKey, name, v, s, ccm, a))) != null && verdict.Source != null)
+                    {
+                        p.Source = verdict.Source;
+                        p.SourceDetail = verdict.Detail;
+                    }
+                    else if (rt.Defaults && (verdict = Owners.WindowsDefault(OwnerFor(reg, rt, polKey, name, v, s, ccm, a))) != null)
+                    {
+                        p.Source = verdict.Source;
+                        p.SourceDetail = verdict.Detail;
+                    }
                     else if (rt.Defaults)
                     {
                         p.Source = Sources.Unknown;
@@ -499,7 +526,10 @@ namespace PolicyVice
                     else if (rt.Gp.Ok)
                     {
                         p.Source = Sources.Unmanaged;
-                        p.Add(FindingKinds.Unmanaged, "No Group Policy object sets this value, and PolicyVice found no ADMX-backed MDM setting for it. It may be left behind (tattooed), or written by a script, an app or an MDM setting that PolicyVice cannot map.");
+                        string msg = verdict != null && verdict.Finding != null ? verdict.Finding
+                            : "No Group Policy object sets this value, and PolicyVice found no ADMX-backed MDM setting for it. It may be left behind (tattooed), or written by a script, an app or an MDM setting that PolicyVice cannot map.";
+                        if (verdict != null && verdict.Hint != null) msg += " Maybe: " + verdict.Hint;
+                        p.Add(FindingKinds.Unmanaged, msg);
                     }
                     else
                     {
@@ -514,6 +544,29 @@ namespace PolicyVice
                 });
             }
             if (budget <= 0) Note(s, "Only the first " + MaxRegistryValues.ToString(CultureInfo.InvariantCulture) + " policy values were read.");
+        }
+
+        static OwnerInput OwnerFor(IRegSource reg, PolicyRoot rt, string polKey, string name, RegValue v, Snapshot s, bool ccm, AdmxPolicy a)
+        {
+            OwnerInput i = new OwnerInput();
+            i.Scope = rt.Scope;
+            i.Hive = rt.Hive;
+            i.PolicyKey = polKey;
+            i.Name = name;
+            i.Data = v.Data;
+            i.Snapshot = s;
+            i.CcmPresent = ccm;
+            i.Admx = a;
+            i.MdmSetBy = delegate (string mdmArea, string mdmName)
+            {
+                string path = PolicyManager + @"\current\device\" + mdmArea;
+                RegValue set = reg.Get(path, mdmName + "_ProviderSet");
+                if (set == null || set.Data != "1") return null;
+                RegValue win = reg.Get(path, mdmName + "_WinningProvider");
+                Enrollment e = win == null ? null : s.FindAnyEnrollment(win.Data);
+                return e == null ? Sources.Unknown : e.IsIntune ? Sources.Intune : Sources.OtherMdm;
+            };
+            return i;
         }
 
         // The MDM setting that wrote a policy value: the ADMX policy behind the value, or the documented registry value
@@ -791,6 +844,18 @@ namespace PolicyVice
                 f.Add(FindingKinds.Error, text);
                 s.Settings.Add(f);
             }
+        }
+
+        // A value with <Name>_LastWrite but no provider, no _ProviderSet and no _WinningProvider that equals the documented default
+        // is what PolicyManager keeps after a profile that set it was removed. Not an orphan: it only restates the default.
+        // _LastWrite is observed, not documented (docs/research/owners.md).
+        static string LeftAtDefault(IRegSource reg, PolicySetting p)
+        {
+            if (p.Layer != Layers.Mdm || !string.IsNullOrEmpty(p.WinningProvider)) return null;
+            if (reg.Get(p.RegistryPath, p.Name + "_LastWrite") == null || reg.Get(p.RegistryPath, p.Name + "_ProviderSet") != null) return null;
+            CspEntry e = CspCatalog.Embedded().Find(p.Area, p.Name);
+            if (e == null || string.IsNullOrEmpty(e.Default) || !string.Equals(e.Default.Trim(), (p.Value ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) return null;
+            return "Left at the documented default (" + e.Default.Trim() + ") after a profile that set it was removed.";
         }
 
         static bool IsSuffix(string name)

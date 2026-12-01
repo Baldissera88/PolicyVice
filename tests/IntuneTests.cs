@@ -368,7 +368,7 @@ namespace PolicyVice.Tests
             g4.Reply("/beta/deviceManagement/reports/", 403, Fixture("error-403.json"));
             g4.Reply("/beta/deviceManagement/managedDevices/" + Dev + "/deviceConfigurationStates", 200, Fixture("device-config-states.json"));
             IntuneResult r4 = IntuneReader.Read(g4, Dev, null, null);
-            Check(r4.Device != null && r4.Problems.Count == 1 && r4.Problems[0].Contains("access denied") && r4.Problems[0].Contains("DeviceManagementConfiguration.Read.All") && r4.Profiles.Count == 3, "report denied: " + string.Join("; ", r4.Problems.ToArray()));
+            Check(r4.Device != null && r4.Problems.Count == 1 && r4.Problems[0].Contains("Access denied") && r4.Problems[0].Contains("DeviceManagementConfiguration.Read.All") && r4.Profiles.Count == 3, "report denied: " + string.Join("; ", r4.Problems.ToArray()));
 
             // Cancel.
             ManualResetEvent stop = new ManualResetEvent(true);

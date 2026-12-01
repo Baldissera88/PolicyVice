@@ -195,6 +195,9 @@ namespace PolicyVice
         public static int Main(string[] args)
         {
             args = args ?? new string[0];
+            // "Since last time" compares with the last read saved before this moment.
+            History.SessionStartUtc = DateTime.UtcNow;
+            foreach (string a in args) if (string.Equals(a, "--timing", StringComparison.OrdinalIgnoreCase)) { StartTiming.Begin(); break; }
             // --theme <name> sets the theme for this run only. --shot, --page, --size, --select and --tab are for screenshots.
             {
                 List<string> rest = new List<string>();
@@ -208,6 +211,7 @@ namespace PolicyVice
                     }
                     else if (low == "--shot" && i + 1 < args.Length) Start.Shot = args[++i];
                     else if (low == "--page" && i + 1 < args.Length) Start.Page = args[++i];
+                    else if (low == "--timing") { }
                     else if (low == "--signedout") Start.SignedOut = true;
                     else if (low == "--select" && i + 1 < args.Length) Start.Select = args[++i];
                     else if (low == "--tab" && i + 1 < args.Length)
@@ -256,6 +260,8 @@ namespace PolicyVice
             AppDomain.CurrentDomain.UnhandledException += delegate (object sender, UnhandledExceptionEventArgs e)
             {
                 Exception ex = e.ExceptionObject as Exception;
+                // Also on stderr, so a run without a person to press OK still says what happened.
+                try { Console.Error.WriteLine(ex != null ? ex.ToString() : "Unknown error"); } catch (Exception) { }
                 MessageBox.Show(ex != null ? ex.ToString() : "Unknown error", "PolicyVice", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
             try { SetProcessDPIAware(); } catch (Exception) { }
@@ -312,6 +318,7 @@ namespace PolicyVice
             new string[] { "/days <n>", "Days of MDM events to read (default 7)" },
             new string[] { "/checkupdate", "Ask GitHub if there is a newer PolicyVice" },
             new string[] { "--demo", "Open the window with sample data" },
+            new string[] { "--timing", "Write how long each step of the start took to %TEMP%\\PolicyVice-start.txt" },
             new string[] { "--theme <name>", "Use a theme for this run: System, Light, Dark, Vice, Terminal, Amber or Synthwave" },
         };
 

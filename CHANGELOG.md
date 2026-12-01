@@ -1,5 +1,37 @@
 # Changelog
 
+## PolicyVice 2.1.0
+
+1 December 2026.
+
+This is the first release that includes the 2.0.0 changes too, because 2.0.0 was never released. Read the 2.0.0 section below as part of this release.
+
+- **Names that stay names**: an app, script or remediation from Intune no longer shows as a GUID after you sign in. PolicyVice now reads every app type and every page of each list, matches IDs in any case, with or without braces and with a revision suffix, and asks for each ID that is still missing one by one. When Intune says the object does not exist, PolicyVice shows **Deleted in Intune** with the short ID, and remembers it for 30 days per tenant, so it does not ask again at every start. Provider and enrollment GUIDs have names too, in the Orphans, the details, the Changes tab, the events and the Access denied list. Every view, the ticket text, the reports and the CSV use the same lookup, and all of them update when the names arrive.
+- **Intune busy**: a 429 or 503 from Microsoft Graph is asked again after the time Intune names (`Retry-After`, in seconds or as a date), with a small random extra, for at most about a minute per call. Calls run one after another with a short pause. The status bar says it in one sentence, such as "Intune is busy (too many requests). Profile states were not read, try again in a minute.", with a **Details** link for the technical text. It no longer shows the raw answer.
+- **Fewer wrong Unmanaged values and Orphans**: values under the policy keys now get an owner when the evidence is good: Defender for Endpoint, BitLocker (MDM), Microsoft 365 Apps update settings, Office cloud policy, Configuration Manager (the update point, when the client is installed) and Windows defaults (the User Account Control defaults). Edge, Google and Adobe values stay Unmanaged with a "maybe" hint, because the registry does not say who wrote them. A value that a removed Intune setting left behind says "left by a removed Intune setting". Orphans check the winning provider against the enrollments, including internal Windows enrollments, and name it. Every rule, its source and how sure it is are in [docs/research/owners.md](docs/research/owners.md).
+- **Since last time, less noise**: it compares with the newest read saved before this start, not with a read from the same run, and ignores a change of source alone unless one manager of the setting took over from another, or a managed setting became Unmanaged. Names and profiles that arrive after sign-in are not changes. History is saved only for a complete read, and never in the demo or for a screenshot.
+- **Value names with a type letter**: names such as `tWhiteList` or `fDenyTSConnections` read as "White List" and "Deny TS Connections", not "t White List".
+- **Search, jump or act (Ctrl+K)**: one box for settings on the device, Intune profiles, apps and scripts, MDM events, the catalog (Look up a setting), tabs, Settings pages and actions such as Refresh, Sync, Sign in, Copy for ticket and Export. Enter does it, Esc closes.
+- **A new look**, with the same information:
+  - The Overview starts with one line that says what needs attention, calmer number cards, cards for what needs a look and a small chart of the changes of the last 7 days.
+  - The header shows chips for the device name, join type, tenant, account, last sync and Windows version.
+  - The details of a setting, app, event or change say what happened, the likely reason and what to do, put the evidence in a box, and open LogVice at the line that applies.
+  - Buttons, switches, tabs, pills, grids and the Settings pages are redrawn. In the Vice theme a failure is red, so it never looks like the accent.
+  - Short animations, off when Windows animations are off and in a Remote Desktop session.
+- **Device report**: Export > Device report is one clean, printable page: the answer first, the key figures, the findings, the Intune profiles with problems, the failed apps and scripts, and the settings by area. It is saved as HTML and, with Microsoft Edge on the PC, as PDF. IDs, links and e-mail addresses are masked as in Copy for ticket.
+- **Settings > Updates** has Check now, the version you have, the release page and **What's new**, read from the change log inside the exe, so it works offline. It shows the newest three versions, and **Show all** the rest.
+- **Updates, checked more often**: about 8 seconds after PolicyVice opens, and every 6 hours while it is open. A release whose files are not attached yet is not offered; PolicyVice says it is being published.
+- **Enrollments**: the enrollments that Windows keeps for itself come after the MDM ones, with their own group.
+- `--timing` writes how long each step of the start took to `%TEMP%\PolicyVice-start.txt`.
+- `--demo` shows the new parts: an app deleted in Intune, a throttled read, an owner found by a rule (Configuration Manager), enrollments of Windows itself and changes over 7 days.
+- **Security review**, with every flaw found fixed and tested. Nothing is known to have been misused:
+  - The sign-in token is only sent to `graph.microsoft.com` and `login.microsoftonline.com`. No call with a token follows a redirect, and the next page of a list is only followed on Graph.
+  - HTML reports and the device report forbid scripts and remote content, and escape everything. CSV cells cannot start a formula (`=`, `+`, `-`, `@`, tab, carriage return).
+  - Saved files (names, profiles, history, the sign-in) are written whole or not at all. A file that cannot be read is kept aside as `<name>.broken-<time>`, not overwritten, and PolicyVice starts without it.
+  - Snapshots, history and saved files have size limits, and broken input does not stop PolicyVice.
+  - **MSI**: closing a running PolicyVice (`taskkill.exe` as SYSTEM, by its full path) now runs on install, upgrade and uninstall only, not in a repair, which a standard user can start.
+  - **SECURITY.md**: how to report a flaw privately, what PolicyVice reads and saves, the sign-in and how to check a download.
+
 ## PolicyVice 2.0.0
 
 25 November 2026.

@@ -217,6 +217,8 @@ namespace PolicyVice
         public bool Primary;
         public bool Checked;
         public bool Compact;
+        // No hairline at rest, for the buttons of the header.
+        public bool Quiet;
 
         public FlatButton(string text, string glyph)
         {
@@ -253,22 +255,45 @@ namespace PolicyVice
             Invalidate();
         }
 
+        // 0 at rest, 1 under the pointer. Eases, so a button does not flip between the two.
+        float glow;
+        Tween glowTween;
+
+        protected override void OnMouseEnter(EventArgs e) { Glow(1f); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { Glow(0f); base.OnMouseLeave(e); }
+
+        void Glow(float to)
+        {
+            if (glowTween == null) glowTween = new Tween(delegate { glow = glowTween.Value; Invalidate(); }, 140);
+            glowTween.To(to);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && glowTween != null) glowTween.Dispose();
+            base.Dispose(disposing);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : T.Bg);
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Color fg = T.Text;
+            float rad = Dpi.S(8);
             if (Primary)
             {
-                Shapes.Fill(g, r, Dpi.S(5), !Enabled ? T.Divider : hover ? T.AccentHover : T.Accent);
+                Color fill = !Enabled ? T.Divider : down ? Theme.Mix(T.Accent, T.IsDark ? Color.Black : Color.White, 0.12f) : Theme.Mix(T.Accent, T.AccentHover, glow);
+                Shapes.Fill(g, r, rad, fill);
                 fg = Enabled ? T.OnAccent : T.Text3;
             }
             else
             {
-                Color bg = Checked ? T.AccentSoft : down ? T.Pressed : hover ? T.Hover : Color.Empty;
-                if (!bg.IsEmpty) Shapes.Fill(g, r, Dpi.S(5), bg);
-                if (Checked) Shapes.Stroke(g, r, Dpi.S(5), T.Accent, 1f);
+                // A quiet button: a hairline at rest, a fill under the pointer. Compact ones have no line.
+                Color bg = Checked ? T.AccentSoft : down ? T.Pressed : Theme.Mix(T.Card, T.Hover, glow);
+                if (Checked || down || glow > 0.02f) Shapes.Fill(g, r, rad, Checked || down ? bg : Color.FromArgb((int)(255 * glow), T.Hover));
+                if (Checked) Shapes.Stroke(g, r, rad, T.Accent, 1f);
+                else if (!Quiet && Enabled) Shapes.Stroke(g, r, rad, Theme.Mix(T.Divider, T.Text3, glow * 0.6f), 1f);
                 if (!Enabled) fg = T.Text3;
             }
             int x = Dpi.S(Compact ? 10 : 14);
@@ -284,7 +309,7 @@ namespace PolicyVice
                 if (!HasGlyph) tr = new Rectangle(0, 0, Width, Height);
                 TextRenderer.DrawText(g, Text, Fonts.Ui, tr, fg, (HasGlyph ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             }
-            if (Focused && ShowFocusCues) Shapes.Stroke(g, new RectangleF(1.5f, 1.5f, Width - 3.5f, Height - 3.5f), Dpi.S(5), T.Accent, 1.5f);
+            if (Focused && ShowFocusCues) Shapes.Stroke(g, new RectangleF(1.5f, 1.5f, Width - 3.5f, Height - 3.5f), rad, T.Accent, 1.5f);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -322,14 +347,21 @@ namespace PolicyVice
             Graphics g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : T.Bg);
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            Shapes.Fill(g, r, Dpi.S(7), Selected ? T.AccentSoft : hover ? T.Hover : T.Card);
-            Shapes.Stroke(g, r, Dpi.S(7), Selected ? T.Accent : T.Divider, 1f);
-            Color num = T.Text;
-            if (Count > 0 && Tone == 2) num = T.ErrFg;
-            if (Count > 0 && Tone == 1) num = T.WarnFg;
+            float rad = Dpi.S(10);
+            Shapes.Fill(g, r, rad, Selected ? T.AccentSoft : hover ? T.Hover : T.Card);
+            Shapes.Stroke(g, r, rad, Selected ? T.Accent : hover ? T.Text3 : T.Divider, 1f);
+            // The number keeps the text colour. A small dot says when the count is something to look at.
+            Color dot = Count > 0 && Tone == 2 ? T.ErrFg : Count > 0 && Tone == 1 ? T.WarnFg : Color.Empty;
             int pad = Dpi.S(12);
-            TextRenderer.DrawText(g, Count.ToString(), T.Num(Fonts.Title), new Rectangle(pad, Dpi.S(6), Width - pad, Dpi.S(28)), num, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, Label, Fonts.Small, new Rectangle(pad, Dpi.S(34), Width - pad, Dpi.S(18)), T.Text3, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+            int lx = pad;
+            if (!dot.IsEmpty)
+            {
+                int d = Dpi.S(6);
+                Shapes.Fill(g, new RectangleF(pad, Dpi.S(11), d, d), d / 2f, dot);
+                lx += d + Dpi.S(6);
+            }
+            TextRenderer.DrawText(g, Label, Fonts.Small, new Rectangle(lx, Dpi.S(7), Math.Max(0, Width - lx - Dpi.S(8)), Dpi.S(16)), T.Text3, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Count.ToString(), T.Num(Fonts.Title), new Rectangle(pad, Dpi.S(25), Math.Max(0, Width - pad), Dpi.S(28)), T.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
     }
 
@@ -450,6 +482,12 @@ namespace PolicyVice
         }
     }
 
+    static class Native
+    {
+        [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        public static extern int SetWindowTheme(IntPtr hWnd, string appName, string idList);
+    }
+
     public sealed class Column<T>
     {
         public string Header;
@@ -457,6 +495,8 @@ namespace PolicyVice
         public int Width;
         public bool Fill;
         public bool Mono;
+        // Draws the text as a small pill. Gives 0 for no pill, 1 amber, 2 red, 3 green, 4 the accent, 5 grey.
+        public Func<T, int> Pill;
 
         public Column(string header, int width, Func<T, string> text)
         {
@@ -544,7 +584,7 @@ namespace PolicyVice
             Grid.EnableHeadersVisualStyles = false;
             Grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             Grid.ColumnHeadersHeight = Dpi.S(32);
-            Grid.RowTemplate.Height = Dpi.S(28);
+            Grid.RowTemplate.Height = Dpi.S(32);
             Grid.Dock = DockStyle.Fill;
             Grid.StandardTab = true;
             Grid.ShowCellToolTips = true;
@@ -557,6 +597,7 @@ namespace PolicyVice
                 string v = Cell(e.RowIndex, e.ColumnIndex);
                 if (v != null && v.Length > 40) e.ToolTipText = Txt.Short(v, 1000);
             };
+            Grid.CellPainting += PaintCell;
             Grid.CellFormatting += delegate (object s, DataGridViewCellFormattingEventArgs e)
             {
                 if (ForeColor == null || e.RowIndex < 0 || e.RowIndex >= rows.Count) return;
@@ -590,6 +631,69 @@ namespace PolicyVice
             Grid.SelectionChanged += delegate { RaiseSelection(); };
             Grid.DataError += delegate (object s, DataGridViewDataErrorEventArgs e) { e.ThrowException = false; };
         }
+
+        int FirstVisible()
+        {
+            DataGridViewColumn c = Grid.Columns.GetFirstColumn(DataGridViewElementStates.Visible);
+            return c == null ? -1 : c.Index;
+        }
+
+        // The pills, and a bar at the left of the selected row. Everything else is the grid's own painting.
+        void PaintCell(object sender, DataGridViewCellPaintingEventArgs e)
+        {
+            try
+            {
+                if (e.RowIndex < 0 || e.RowIndex >= rows.Count || e.ColumnIndex < 0 || e.ColumnIndex >= columns.Count) return;
+                Column<T> col = columns[e.ColumnIndex];
+                bool selected = (e.State & DataGridViewElementStates.Selected) != 0;
+                bool bar = selected && e.ColumnIndex == FirstVisible();
+                int tone = 0;
+                string text = null;
+                if (col.Pill != null)
+                {
+                    text = Cell(e.RowIndex, e.ColumnIndex);
+                    if (text.Length > 0) tone = col.Pill(rows[e.RowIndex]);
+                }
+                if (tone == 0 && !bar) return;
+                Graphics g = e.Graphics;
+                if (tone == 0)
+                {
+                    e.Paint(e.ClipBounds, DataGridViewPaintParts.All);
+                }
+                else
+                {
+                    e.Paint(e.ClipBounds, DataGridViewPaintParts.Background | DataGridViewPaintParts.Border | DataGridViewPaintParts.SelectionBackground);
+                    Color fg, bg;
+                    Pill(tone, out fg, out bg);
+                    Size ts = TextRenderer.MeasureText(text, Fonts.SmallSemibold, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                    int w = Math.Min(e.CellBounds.Width - Dpi.S(10), ts.Width + Dpi.S(16));
+                    int h = ts.Height + Dpi.S(4);
+                    Rectangle pr = new Rectangle(e.CellBounds.X + Dpi.S(6), e.CellBounds.Y + (e.CellBounds.Height - h) / 2, Math.Max(Dpi.S(20), w), h);
+                    Shapes.Fill(g, pr, pr.Height / 2f, bg);
+                    TextRenderer.DrawText(g, text, Fonts.SmallSemibold, pr, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                }
+                if (bar)
+                {
+                    using (SolidBrush b = new SolidBrush(theme.Accent)) g.FillRectangle(b, e.CellBounds.X, e.CellBounds.Y + Dpi.S(5), Dpi.S(3), e.CellBounds.Height - Dpi.S(10));
+                }
+                e.Handled = true;
+            }
+            catch (Exception) { }
+        }
+
+        void Pill(int tone, out Color fg, out Color bg)
+        {
+            switch (tone)
+            {
+                case 1: fg = theme.WarnFg; bg = theme.WarnBg; break;
+                case 2: fg = theme.ErrFg; bg = theme.ErrBg; break;
+                case 3: fg = theme.OkFg; bg = Theme.Mix(theme.Card, theme.OkFg, 0.16f); break;
+                case 4: fg = theme.Accent; bg = theme.AccentSoft; break;
+                default: fg = theme.Text2; bg = theme.CardAlt; break;
+            }
+        }
+
+        void GridHandle(object sender, EventArgs e) { ThemeScrollbars(); }
 
         void RaiseSelection()
         {
@@ -773,9 +877,19 @@ namespace PolicyVice
             catch (Exception) { }
         }
 
+        // Scrollbars in the colours of the theme where Windows can do that (Windows 10 and later).
+        void ThemeScrollbars()
+        {
+            try { if (Grid.IsHandleCreated) Native.SetWindowTheme(Grid.Handle, theme.IsDark ? "DarkMode_Explorer" : "Explorer", null); }
+            catch (Exception) { }
+        }
+
         public void ApplyTheme(Theme t)
         {
             theme = t;
+            Grid.HandleCreated -= GridHandle;
+            Grid.HandleCreated += GridHandle;
+            ThemeScrollbars();
             Grid.BackgroundColor = t.Card;
             Grid.GridColor = t.Divider;
             Grid.DefaultCellStyle.BackColor = t.Card;

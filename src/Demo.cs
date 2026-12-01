@@ -173,6 +173,14 @@ namespace PolicyVice
             r.Dword(e, "EnrollmentState", 1);
             r.Sz(e, "DiscoveryServiceFullURL", "https://enrollment.manage.microsoft.com/enrollmentserver/discovery.svc");
 
+            // Enrollments Windows keeps for itself: no provider, so they come after the MDM ones with their own group.
+            string w1 = @"HKLM\SOFTWARE\Microsoft\Enrollments\" + "3B9C1E57-2A64-4D0F-8E31-6C5A7D90B214";
+            r.Dword(w1, "EnrollmentType", 28);
+            r.Dword(w1, "EnrollmentState", 1);
+            string w2 = @"HKLM\SOFTWARE\Microsoft\Enrollments\" + "8D2F6A40-5B17-4C93-A0E8-1F4D3B7C9E65";
+            r.Dword(w2, "EnrollmentType", 30);
+            r.Dword(w2, "EnrollmentState", 1);
+
             string dev = Pm + @"\current\device";
             string prov = Pm + @"\providers\" + Intune + @"\default\Device";
             Mdm(r, dev, prov, "Update", "AllowAutoUpdate", 1);

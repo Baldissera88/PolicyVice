@@ -9,5 +9,5 @@ for f in res/*; do [ -f "$f" ] && RES="$RES -resource:$f,$(basename "$f")"; done
 mcs -langversion:5 -target:winexe -platform:anycpu -optimize+ -warn:4 -warnaserror+ -noconfig -nostdlib \
   -r:$API/mscorlib.dll -r:$API/System.dll -r:$API/System.Core.dll -r:$API/System.Xml.dll -r:$API/System.Runtime.Serialization.dll \
   -r:$API/System.Management.dll -r:$API/System.Security.dll -r:$API/System.Drawing.dll -r:$API/System.Windows.Forms.dll \
-  -win32icon:PolicyVice.ico -resource:PolicyVice.ico,PolicyVice.ico $RES -out:PolicyVice.exe $SRC
+  -win32icon:PolicyVice.ico -resource:PolicyVice.ico,PolicyVice.ico -resource:CHANGELOG.md,CHANGELOG.md $RES -out:PolicyVice.exe $SRC
 echo EXE_OK

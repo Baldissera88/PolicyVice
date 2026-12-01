@@ -36,6 +36,22 @@ namespace PolicyVice
 
         public const string SourceChanged = "Source changed";
 
+        // A source-only change (the value is the same) is listed only when it says something. The source comes from how much
+        // this run could see (Resultant Set of Policy needs administrator rights) and from the rules of the version that read it,
+        // so a change to or from Unknown, a classified owner or Unmanaged is not a change of the device. It counts when both reads
+        // came from the same version and one manager of settings (Intune, other MDM, Group Policy, MDM ADMX, MDM CSP,
+        // Configuration Manager) took over from another, or a manager's setting became Unmanaged while both reads saw Group Policy.
+        public static bool SourceMatters(Snapshot before, Snapshot after, PolicySetting o, PolicySetting n)
+        {
+            if (o.Source == n.Source) return false;
+            if (before != null && after != null && before.ToolVersion != after.ToolVersion) return false;
+            bool om = Sources.IsManager(o.Source), nm = Sources.IsManager(n.Source);
+            if (om && nm) return true;
+            if (om && n.Source == Sources.Unmanaged || nm && o.Source == Sources.Unmanaged)
+                return before == null || after == null || (before.RsopAvailable && after.RsopAvailable);
+            return false;
+        }
+
         public static List<Change> Compare(Snapshot before, Snapshot after)
         {
             return Compare(before, after, true);
@@ -59,7 +75,7 @@ namespace PolicyVice
                 }
                 PolicySetting o = kv.Value;
                 if (o.Value != n.Value) list.Add(Make(Changed, when, n, o.Value, n.Value, o.Source, n.Source));
-                else if (sources && o.Source != n.Source) list.Add(Make(SourceChanged, when, n, o.Value, n.Value, o.Source, n.Source));
+                else if (sources && SourceMatters(before, after, o, n)) list.Add(Make(SourceChanged, when, n, o.Value, n.Value, o.Source, n.Source));
             }
             foreach (KeyValuePair<string, PolicySetting> kv in b)
                 if (!a.ContainsKey(kv.Key))

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 2.0.0" src="https://img.shields.io/badge/version-2.0.0-ff4fa3">
+  <img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-ff4fa3">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -30,16 +30,19 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
 - **Intune profiles of this device.** A tab with the profiles that apply, with kind, state and the time of the last report. Profiles with an error or a conflict come first. One press filters the Settings tab to the settings of a profile.
 - **Intune's view of the device.** Compliance, last check-in, primary user, management agent, ownership and enrolled date, next to the local details.
 - **Findings.** Conflict, error, orphan, unmanaged value, set twice. Click a count at the top to filter on it.
-- **Overview.** What changed since last time, the Intune profiles with problems, what needs a look, the device and the recent MDM errors.
-- **Since last time.** PolicyVice keeps what it read when something changed, and tells you what is new, removed or changed since the last read.
-- **Look up a setting.** Ctrl+K searches the built-in catalog of about 3,100 settings by name, CSP URI, Group Policy name or description, and says if this device has it.
+- **Who wrote a value.** A value under the policy keys gets an owner when the evidence is good: Defender for Endpoint, BitLocker, Microsoft 365 Apps, Office cloud policy, Configuration Manager or a Windows default. Unmanaged is kept for what is unexplained, with a "maybe" hint where there is one, and "left by a removed Intune setting" for what a deleted setting left behind.
+- **Overview.** It opens with one line that says what needs attention, then the counts, what needs a look, what changed since last time, the changes of the last 7 days, the Intune profiles with problems, the device and the recent MDM errors.
+- **Since last time.** PolicyVice keeps what it read when something changed, and tells you what is new, removed or changed since the previous start. A change of source alone is not listed unless one manager took over from another.
+- **Search, jump or act.** Ctrl+K is one box for settings on the device, Intune profiles, apps and scripts, MDM events, the catalog of about 3,100 settings, tabs, Settings pages and actions such as Sync, Copy for ticket and Export.
+- **Device report.** Export > Device report is a clean, printable page, saved as HTML and, with Microsoft Edge on the PC, as PDF.
 - **Copy for ticket.** A short text for one setting or the whole device, to paste in a ticket or a mail. It has no tenant ID or device ID.
 - **Intune apps and scripts.** Win32 apps, platform scripts and remediations from the Intune Management Extension, failed ones first, with error codes and their meaning.
-- **Names, not IDs.** User names instead of SIDs, readable areas, ADMX-backed values in words, and the names of apps, scripts and remediations from Intune.
+- **Names, not IDs.** User names instead of SIDs, readable areas, ADMX-backed values in words, provider and enrollment names, and the names of apps, scripts and remediations from Intune. An app that no longer exists in Intune shows as **Deleted in Intune** with its short ID.
+- **Gentle with Intune.** When Intune answers that it is busy (429 or 503), PolicyVice waits the time it names, asks one thing at a time, and says so in one short sentence, with a **Details** link, not raw text.
 - **Watch, snapshot, compare, Sync.** See policy disappear, save the state of a device, compare two states, and start an MDM sync.
-- **Read-only.** PolicyVice writes nothing to the device. The Intune sign-in asks for four read permissions and changes nothing in Intune.
+- **Read-only.** PolicyVice writes nothing to the device. The Intune sign-in asks for four read permissions and changes nothing in Intune. See [SECURITY.md](SECURITY.md).
 - **For teams.** Administrators can turn off the sign-in, the history and the updates, force the app used for sign-in and forbid Stay signed in, with a policy.
-- **Updates you can verify.** Once a day PolicyVice asks GitHub for the latest release. **Install** checks the download against the release checksums first.
+- **Updates you can verify.** PolicyVice asks GitHub for the latest release shortly after it opens and every 6 hours. **Install** checks the download against the release checksums first. **Settings > Updates** shows What's new from the change log inside the exe, newest three versions first, with **Show all**.
 - **Your look.** Seven themes, from Vice to Terminal, a narrow window that folds the buttons into **More**, and Back and Forward like a browser.
 - **Try it without a device.** `PolicyVice.exe --demo` opens a made-up device with typical cases.
 
@@ -59,6 +62,14 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
   <tr>
     <td align="center">The device, locally and in Intune</td>
     <td align="center">Look up a setting</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/policyvice-palette.png" alt="The Ctrl+K box with actions, Settings pages, catalog entries and settings on the device"></td>
+    <td><img src="docs/images/policyvice-settings-updates.png" alt="Settings, Updates, with Check now and What's new"></td>
+  </tr>
+  <tr>
+    <td align="center">Search, jump or act (Ctrl+K)</td>
+    <td align="center">Settings > Updates, with What's new</td>
   </tr>
 </table>
 
@@ -100,8 +111,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PolicyVice.msi /qn` |
-| Uninstall command | `msiexec /x {B0059C92-14F3-44AC-8EB6-26FB15E25F07} /qn` |
-| Detection | MSI product code `{B0059C92-14F3-44AC-8EB6-26FB15E25F07}` (version 2.0.0) |
+| Uninstall command | `msiexec /x {80A84CEF-8C02-4263-BF7B-9717809FBA1A} /qn` |
+| Detection | MSI product code `{80A84CEF-8C02-4263-BF7B-9717809FBA1A}` (version 2.1.0) |
 | Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (the same for every version) |
 | Install context | System |
 
@@ -124,23 +135,21 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 
 | Tab | Contents |
 |---|---|
-| Overview | The counts, what needs a look, since last time, Intune profiles with problems, the device, recent MDM errors, and a prompt to sign in |
+| Overview | The answer in one line, the counts, what needs a look, since last time, the changes of the last 7 days, Intune profiles with problems, the device, recent MDM errors, and a prompt to sign in |
 | Settings | Every MDM setting and every value under `SOFTWARE\Policies`, with value and meaning, source, scope, Intune profile and findings |
 | Intune profiles | The Intune profiles that apply to this device, with kind, state, last report and how many of their settings PolicyVice found here. Shown after sign-in, or from what was saved |
 | Intune apps and scripts | Win32 apps, platform scripts and remediations from the Intune Management Extension, failed ones first |
 | MDM events | Errors and warnings from the DeviceManagement Admin channel, parsed into CSP URI and result |
 | Device | Join type, tenant, Entra device ID, Intune device ID, last sync, MDM URLs, Configuration Manager client and co-management, and the Intune details of the device |
-| Enrollments | MDM enrollments: provider, user, type, state and enrollment ID |
+| Enrollments | MDM enrollments first: provider, user, type, state and enrollment ID. The enrollments Windows keeps for itself come after them, in their own group |
 | ADMX | ADMX files ingested through MDM, such as OneDrive and Office |
-| Changes | The watch log, or the result of a comparison |
+| Changes | The watch log, or the result of a comparison, with provider GUIDs shown as names |
 | Policy registry | A raw view of every value under `SOFTWARE\Policies` |
 | Access denied | Keys that could not be read |
 
 Select a setting to see where it comes from: the value and what it means, the CSP URI, the registry path, every provider or GPO that sets it and which one wins, the Intune profiles that set it, its Group Policy counterpart, the findings and the description.
 
 Names, value meanings, descriptions and Group Policy counterparts come from Microsoft's Policy CSP documentation, which is built into PolicyVice for about 3,100 settings, and from the ADMX files on the device.
-
-![The Overview with since last time and Intune profiles with problems](docs/images/policyvice-overview.png)
 
 **Alt+Left** and **Alt+Right**, and the mouse's back and forward buttons, go between the tabs and settings you looked at, like a browser.
 
@@ -151,12 +160,26 @@ Names, value meanings, descriptions and Group Policy counterparts come from Micr
 | **Conflict** | MDM and Group Policy both configure the same setting. PolicyVice matches them through the ADMX policy or the documented registry value, and says what Microsoft documents about which one wins (`MDMWinsOverGP`, `IgnoreWindowsUpdateGroupPolicies`). |
 | **Error** | The DeviceManagement event log has a failure for this CSP URI in the last 7 days. |
 | **Orphan** | The value is in `PolicyManager\current`, but no MDM provider sent it. A removed profile or enrollment may have left it behind. |
-| **Unmanaged** | A value under `HKLM\SOFTWARE\Policies` that no GPO and no MDM setting claims. It is often tattooed, or written by a script or an app. |
+| **Unmanaged** | A value under the policy keys that no GPO, no MDM setting and none of the owner rules below claims. It is often tattooed, or written by a script or an app. The detail may say "maybe" and name a likely writer. |
 | **Set twice** | Two Intune profiles set the same setting. PolicyVice says when their values differ. It needs the Intune sign-in. |
 | **Overlap** | A hint, not counted: a GPO sets something in an area that MDM also configures, such as Windows Update, but not the same setting. |
 
 Click a count at the top to filter on it.
 
+### Who wrote a value
+
+Many values under `SOFTWARE\Policies` and `CurrentVersion\Policies` are not mistakes: Windows, Defender, BitLocker, Office, Configuration Manager and some installers write there too. PolicyVice gives a value an owner in the **Source** column when the evidence is good:
+
+| Source | What it is |
+|---|---|
+| Defender for Endpoint | The onboarding key under `Windows Advanced Threat Protection` |
+| MDM (CSP) | Defender `Policy Manager` values, and BitLocker values when an MDM BitLocker setting exists |
+| Microsoft 365 Apps | `Office\16.0\Common\OfficeUpdate` |
+| Office cloud policy | `Cloud\Office`, in HKLM and HKCU |
+| Configuration Manager | The update point values under `WindowsUpdate`, when the Configuration Manager client is installed |
+| Windows default | A User Account Control value that equals the documented default |
+
+Edge, Google and Adobe values stay Unmanaged with a "maybe" hint, because the registry does not say who wrote them. A value that an ingested ADMX file defines, when no MDM setting uses it now, says it was left by a removed Intune setting. An Orphan names the provider that is no longer an enrollment ("removed enrollment 5c2e9a71"). Each rule, with its source and how sure it is, is in [docs/research/owners.md](docs/research/owners.md).
 
 ## Sign in to Intune
 
@@ -227,11 +250,17 @@ When two profiles set the same setting, the setting gets the finding **Set twice
 
 ## Since last time
 
-After each read of this device in the window, PolicyVice saves a compressed snapshot in `%LOCALAPPDATA%\PolicyVice\History`, unless nothing changed since the last one. The Overview says what changed since the last saved read: what was added, removed or changed, and since when. **Open in Changes** shows them on the Changes tab. Files older than 30 days are removed, and there are at most 200. Reads from the command line, and the demo, are not saved. Turn it off in **Settings > Data and privacy**, or with the `DisableHistory` policy.
+After a complete read of this device in the window, PolicyVice saves a compressed snapshot in `%LOCALAPPDATA%\PolicyVice\History`, unless nothing changed since the last one. The Overview compares with the newest read saved before this start, never with a read from the same run, and says what was added, removed or changed, and since when. A setting whose value is the same but whose source changed is listed only when one manager took over from another (for example Group Policy to Intune), or a managed setting became Unmanaged. Names and profiles that arrive after sign-in are not changes. **Open in Changes** shows them on the Changes tab. A small chart shows the changes of the last 7 days. Files older than 30 days are removed, and there are at most 200. Reads that failed half-way, reads from the command line, the demo and screenshots are not saved. Turn it off in **Settings > Data and privacy**, or with the `DisableHistory` policy.
+
+## Search, jump or act
+
+**Ctrl+K** opens one box. Type a few letters to find a setting on this device, an Intune profile, an app or script, an MDM event, a catalog setting, a tab, a Settings page or an action (Refresh, Sync, Sign in, Copy for ticket, Export, and more). Up and Down move, **Enter** does it and **Esc** closes. A catalog entry opens Look up a setting.
+
+![The Ctrl+K box](docs/images/policyvice-palette.png)
 
 ## Look up a setting
 
-**Ctrl+K**, or **Help > Look up a setting**. Type a name such as `AllowRealtimeMonitoring`, a Group Policy name such as *Turn off real-time protection*, part of a CSP URI or a word from the description. The best match is shown in full, with its values, the Group Policy counterpart and the CSP URI. It says whether this device has the setting, with its value and source, and **Show on the Settings tab** opens it. It works without a device and without a sign-in.
+**Help > Look up a setting**, or a catalog entry in the Ctrl+K box. Type a name such as `AllowRealtimeMonitoring`, a Group Policy name such as *Turn off real-time protection*, part of a CSP URI or a word from the description. The best match is shown in full, with its values, the Group Policy counterpart and the CSP URI. It says whether this device has the setting, with its value and source, and **Show on the Settings tab** opens it. It works without a device and without a sign-in.
 
 ![Look up a setting](docs/images/policyvice-lookup.png)
 
@@ -241,11 +270,17 @@ After each read of this device in the window, PolicyVice saves a compressed snap
 
 ## Names instead of IDs
 
-PolicyVice shows names wherever Windows stores an ID or a code: user names instead of SIDs and Intune user object IDs, the provider and user instead of enrollment GUIDs, readable areas, and ADMX-backed values in words.
+PolicyVice shows names wherever Windows stores an ID or a code: user names instead of SIDs and Intune user object IDs, the provider and user instead of enrollment GUIDs (in the Orphans, the details, the Changes tab, the events and the Access denied list), readable areas, and ADMX-backed values in words. Value names that start with a type letter, such as `tWhiteList`, read as "White List".
 
-Win32 app names come from the Intune Management Extension logs. Platform scripts and remediations have no name on the device, so sign in, or press **Get names from Intune** on the Intune apps and scripts tab. The names are saved per tenant, so they show next time without signing in.
+Win32 app names come from the Intune Management Extension logs. Platform scripts and remediations have no name on the device, so sign in, or press **Get names from Intune** on the Intune apps and scripts tab. PolicyVice reads every app type and every page of each list, matches IDs in any case and form, and asks one by one for an ID that is still missing. When Intune says the object does not exist, the row shows **Deleted in Intune** and the short ID, and PolicyVice remembers that for 30 days per tenant. The names are saved per tenant, so they show next time without signing in. Every view, the ticket text and the reports use the same names, and all of them update when the names arrive.
+
+When Intune is busy (429 or 503), PolicyVice waits the time Intune names, for at most about a minute per call, and reads one thing at a time. The status bar says "Intune is busy (too many requests)" in one sentence, with a **Details** link. See [docs/research/graph-names.md](docs/research/graph-names.md).
 
 ![Intune apps and scripts with a failed platform script](docs/images/policyvice-intune.png)
+
+## Device report
+
+**Export > Device report** makes one clean page to attach to a ticket or hand over: the answer first, the key figures, the findings, the Intune profiles with problems, the failed apps and scripts, and the settings by area. It is saved as HTML and, when Microsoft Edge is on the PC, also as PDF (`msedge --headless --print-to-pdf`). IDs, links and e-mail addresses are masked as in Copy for ticket. The page holds no script and loads nothing from the network.
 
 ## Watch and compare
 
@@ -263,7 +298,7 @@ The **LogVice** button opens the MDM event logs, the Intune Management Extension
 
 ## Updates
 
-Once a day when it opens, PolicyVice asks GitHub for the latest release and shows a banner when there is a newer one. **Update** (in the banner, and in Settings > Updates) shows the release notes and the release page, and **Install** when it can. Nothing about you or the device is sent: it is one request for the latest release of `Baldissera88/PolicyVice`, like a browser would make. `PolicyVice.exe /checkupdate` does the same from the command line.
+About 8 seconds after it opens, and every 6 hours while it is open, PolicyVice asks GitHub for the latest release and shows a banner when there is a newer one. A release whose files are not attached yet is not offered: PolicyVice says it is being published. **Update** (in the banner, and in Settings > Updates) shows the release notes and the release page, and **Install** when it can. **Settings > Updates** also has **What's new**, read from the change log inside the exe, so it works offline. It shows the newest three versions, and **Show all** the rest. Nothing about you or the device is sent: it is one request for the latest release of `Baldissera88/PolicyVice`, like a browser would make. `PolicyVice.exe /checkupdate` does the same from the command line.
 
 Installing from PolicyVice is **off** until you turn on *Install updates from PolicyVice* in Settings > Updates, since the MSI needs administrator rights. When it is on, **Install** downloads the MSI (or `PolicyVice.exe` when this copy was not installed with the MSI), checks it against `SHA256SUMS.txt` from the same release, closes PolicyVice, installs it and opens it again. A file that does not match its checksum is deleted and not installed.
 
@@ -282,6 +317,7 @@ PolicyVice.exe /explain <name> [/out <file.txt>]
 PolicyVice.exe /checkupdate             Ask GitHub if there is a newer PolicyVice
 /days <n>                               Days of MDM events to read (default 7)
 --theme <name>                          Start with a theme for this run
+--timing                                Write how long each step of the start took to %TEMP%\PolicyVice-start.txt
 ```
 
 `/explain` looks a setting up in the built-in catalog, the same as Look up a setting, and writes the text to the file. It exits with 1 when nothing is found. The command line never signs in and never saves history.
@@ -300,7 +336,7 @@ $p.ExitCode
 | F5 | Refresh |
 | Ctrl+1 to Ctrl+9 | Go to a tab. Ctrl+1 is the Overview |
 | Ctrl+F | Search settings |
-| Ctrl+K | Look up a setting |
+| Ctrl+K | Search, jump or act |
 | Ctrl+S | Save a snapshot |
 | Ctrl+E | Export an HTML report |
 | Ctrl+C | Copy the selected row |
@@ -313,6 +349,8 @@ $p.ExitCode
 **Settings** (Ctrl+,) has subjects on the left and a search: General, Reading, Names and sign-in, Updates, LogVice, Data and privacy, and What you need (the rights each part uses). A dot marks what you changed, and each page has its own Reset.
 
 ![Settings by subject](docs/images/policyvice-settings-names.png)
+
+The **Updates** page has Check now, the version you have, the release page and What's new.
 
 ## Themes
 
@@ -349,7 +387,7 @@ The **Help** button has **Look up a setting**, **Report a problem**, **Suggest a
 
 ## Try it without a device
 
-`PolicyVice.exe --demo` opens the window with sample data from a made-up device, CONTOSO-LT0417, including conflicts, an orphan, an unmanaged value, failed apps and scripts, eight Intune profiles (with an error, a conflict and a setting that two profiles set), the Intune details of the device, a saved change since last time, and a simulated change when you press Watch. **Sign in** works in the demo without a network. The screenshots in this README come from the demo.
+`PolicyVice.exe --demo` opens the window with sample data from a made-up device, CONTOSO-PC042, including conflicts, an orphan, an unmanaged value, failed apps and scripts, eight Intune profiles (with an error, a conflict and a setting that two profiles set), the Intune details of the device, a saved change since last time and changes over 7 days, an app that was deleted in Intune, a throttled read from Intune, a value owned by Configuration Manager, enrollments that Windows keeps for itself, and a simulated change when you press Watch. **Sign in** works in the demo without a network. The screenshots in this README come from the demo.
 
 ## How it works
 
@@ -379,6 +417,7 @@ Where each location comes from, and what is documented by Microsoft or only obse
 - Security settings without a registry value, such as audit policy and user rights, are not matched to Group Policy.
 - The Intune profiles come from Microsoft Graph beta endpoints that Microsoft may change. Template profiles and some endpoint security policies have no settings that PolicyVice can match. A profile state that Microsoft does not document is shown as a number. See [docs/research/intune-profiles.md](docs/research/intune-profiles.md).
 - Set twice is based on the profiles that Intune reports for this device. A setting that a profile sets through a value PolicyVice cannot compare is reported as set twice, without a statement on the values.
+- Owner rules are conservative. A value written by Edge, Chrome, Adobe or an installer still shows as Unmanaged, with a hint. See [docs/research/owners.md](docs/research/owners.md).
 - Without a sign-in, app names come from the IME logs, so apps that have not been processed since the logs rolled over show their ID, and scripts and remediations always do.
 - Sign-in uses the device code flow. Tenants that block it with Conditional Access need an exception, or the Intune parts stay empty.
 - Watch only runs while PolicyVice is open.
@@ -415,20 +454,23 @@ PolicyVice is plain C# 5 and Windows Forms on .NET Framework 4.5, with no NuGet 
 | `src/IntuneProfiles.cs`, `src/IntuneDevice.cs`, `src/IntuneState.cs` | Intune profiles and device, matching them to settings, and the saved copy |
 | `src/History.cs`, `src/Overview*.cs` | Saved reads, and the Overview with its cards |
 | `src/Lookup.cs`, `src/Ticket.cs` | Look up a setting and Copy for ticket |
-| `src/Names.cs` | User names, readable areas and values, and the saved name cache |
+| `src/Names.cs`, `src/IntuneNames.cs` | User names, provider names, readable areas and values, the saved name cache, and reading names from Intune one by one |
+| `src/Owners.cs` | The rules that say who wrote a value under the policy keys |
 | `src/CspCatalog.cs`, `src/Enrich.cs` | The Policy CSP catalog, and the names, value meanings and conflicts it gives |
 | `src/Diff.cs` | Snapshot comparison and the registry watcher |
-| `src/Report.cs` | HTML and CSV export |
+| `src/Report.cs`, `src/DeviceReport.cs` | HTML and CSV export, and the device report |
+| `src/NetSafety.cs`, `src/SafeIo.cs` | Rules for calls that carry a token, throttling, and safe saving and loading of files |
+| `src/Changelog.cs`, `src/Timing.cs` | What's new from the built-in change log, and `--timing` |
 | `src/Updater.cs`, `src/Feedback.cs`, `src/Governance.cs` | Updates, Help messages, and the policy values |
 | `src/LogViceLink.cs` | Finds and opens LogVice |
-| `src/Ui.*.cs` | The window, controls and themes (the same palettes as LogVice) |
+| `src/Ui.*.cs` | The window, controls, the Ctrl+K box and themes (the same palettes as LogVice) |
 | `src/Demo.cs`, `src/DemoIntune.cs` | Sample data for `--demo` |
-| `tests/` | Tests for the collector, findings, snapshots, diff, exports, sign-in and Intune matching |
+| `tests/` | Tests for the collector, findings, owners, snapshots, diff, exports, throttling, sign-in and Intune matching |
 | `policy/` | The administrative template |
 | `res/PolicyCsp.tsv.gz` | The Policy CSP catalog, built by `tools/build_csp_catalog.py` (see [docs/research/catalog.md](docs/research/catalog.md)) |
 | `art/` | The icon, drawn in the same style as the LogVice icon |
 
-Releases are described in [docs/RELEASE.md](docs/RELEASE.md), and checked by hand with [docs/TESTING.md](docs/TESTING.md). What may come next is in [ROADMAP.md](ROADMAP.md).
+How to report a flaw privately, and what PolicyVice reads and saves, is in [SECURITY.md](SECURITY.md). Releases are described in [docs/RELEASE.md](docs/RELEASE.md), and checked by hand with [docs/TESTING.md](docs/TESTING.md). What may come next is in [ROADMAP.md](ROADMAP.md).
 
 ## License
 

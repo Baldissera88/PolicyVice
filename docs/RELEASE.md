@@ -17,9 +17,9 @@ How a release is made. The author builds and tests on the PC, then publishes a G
    ./bump.sh 2.1.0
    ```
 
-   or `.\bump.ps1 2.1.0` on Windows. It writes the version to `PolicyVice.wxs` with a new product code (the upgrade code `3C84D289-D136-4103-B7CB-9E978F088172` stays, so the MSI upgrades the old version) and to `src/AssemblyInfo.cs`, and adds an empty dated section at the top of `CHANGELOG.md`. It refuses a version that is not higher than the current one. It does not touch `README.md`: change the version and the product code there by hand.
+   or `.\bump.ps1 2.1.0` on Windows. It writes the version to `PolicyVice.wxs` with a new product code (the upgrade code `3C84D289-D136-4103-B7CB-9E978F088172` stays, so the MSI upgrades the old version) and to `src/AssemblyInfo.cs`, and adds an empty dated section at the top of `CHANGELOG.md`. It refuses a version that is not higher than the current one. It does not touch `README.md`: change the version badge and the product code there by hand.
 
-2. **Write the changelog.** Fill in the new section in `CHANGELOG.md` in the same style as the others: one short sentence on the release, then what is new, changed and fixed. This text is what users read.
+2. **Write the changelog.** Fill in the new section in `CHANGELOG.md` in the same style as the others: one short sentence on the release, then what is new, changed and fixed. This text is what users read, and PolicyVice shows it in Settings > Updates > What's new: `build.sh` and `build.ps1` put `CHANGELOG.md` into the exe, so keep the form `## PolicyVice <version>`, a date line, then bullets.
 
 3. **Build.** `./build.sh` must print `EXE_OK`, or `.\build.ps1` on Windows. `./package.sh` builds the exe and the MSI and must print `PACKAGE_OK`.
 
@@ -58,7 +58,7 @@ How a release is made. The author builds and tests on the PC, then publishes a G
 
 ## Screenshots
 
-The pictures in `README.md` come from the app itself, with made-up data for CONTOSO-LT0417. Take them again when the look of PolicyVice changes. Build first, then run from the folder with `PolicyVice.exe`. The screen must be large, or the window is cut off:
+The pictures in `README.md` come from the app itself, with made-up data for CONTOSO-PC042. Take them again when the look of PolicyVice changes. Build first, then run from the folder with `PolicyVice.exe`. The screen must be large, or the window is cut off:
 
 ```sh
 X='xvfb-run -a -s "-screen 0 1920x1600x24" mono PolicyVice.exe --demo'
@@ -68,11 +68,15 @@ eval $X --theme vice --size 1480x860 --tab profiles --select "Update ring" --sho
 eval $X --theme vice --size 1480x1130 --tab device --shot docs/images/policyvice-device.png
 eval $X --theme vice --size 1040x640 --page lookup --select "AllowRealtime" --shot docs/images/policyvice-lookup.png
 eval $X --theme vice --size 1040x700 --page settings --select names --shot docs/images/policyvice-settings-names.png
+eval $X --theme vice --size 1040x760 --page settings --select updates --shot docs/images/policyvice-settings-updates.png
+eval $X --theme vice --size 1480x860 --page palette --select sync --shot docs/images/policyvice-palette.png
+eval $X --theme vice --size 1480x860 --page account --shot docs/images/policyvice-account.png
+eval $X --theme vice --size 1480x860 --tab intune --shot docs/images/policyvice-intune.png
 eval $X --theme vice --size 760x700 --shot docs/images/policyvice-narrow.png
 eval $X --theme vice --size 1480x860 --signedout --tab profiles --shot docs/images/policyvice-signedout.png
 ```
 
-Use `--theme light`, `dark`, `terminal`, `amber` and `synthwave` for the theme pictures. `--tab <name or number>` picks a tab, and `--select` picks a setting or a profile on it. `--page` picks a window or a page: `about`, `settings` (with `--select <subject>`: `general`, `reading`, `names`, `updates`, `logvice`, `data` or `needs`), `lookup` (with `--select <query>`), `account`, `help`, `help-problem`, `help-feature`, `help-author` and `update`. `--signedout` shows the demo as if nobody had signed in. A run with `--shot` saves nothing to the registry and makes no update check. Look at each picture before you commit it, and remove pictures that no page links to.
+Use `--theme light`, `dark`, `terminal` and `synthwave` with `--size 1480x1000` for the theme pictures (the Amber theme has no picture). `--tab <name or number>` picks a tab, and `--select` picks a setting or a profile on it. `--page` picks a window or a page: `about`, `settings` (with `--select <subject>`: `general`, `reading`, `names`, `updates`, `logvice`, `data` or `needs`), `lookup` (with `--select <query>`), `palette` (the Ctrl+K box, with `--select <text to type>`), `account`, `help`, `help-problem`, `help-feature`, `help-author` and `update`. `--signedout` shows the demo as if nobody had signed in. A run with `--shot` saves nothing to the registry and makes no update check. Take every picture again after the version bump, so the status bar shows the new version. Look at each picture before you commit it, and remove pictures that no page links to.
 
 ## Before a release: checklist
 
@@ -80,8 +84,8 @@ Try these on a Windows PC for the parts the release changes, and at least:
 
 - [ ] Read a real device: the settings, findings, Intune apps and scripts, MDM events and the Device tab show data, and Sync works.
 - [ ] Sign in with a work account. Names, Intune profiles and the Intune device details appear. Sign out removes them. With Stay signed in on, the next start signs in without a prompt, and Sign out removes the saved file under `%LOCALAPPDATA%\PolicyVice`.
-- [ ] Take a snapshot, compare, and export.
-- [ ] The MSI: a clean install, an upgrade over the previous 0.3.x release with PolicyVice open, and an uninstall. The upgrade closes the running PolicyVice and needs no restart.
+- [ ] Take a snapshot, compare, and export, including **Export > Device report** (HTML, and PDF when Microsoft Edge is installed).
+- [ ] The MSI: a clean install, an upgrade over the previous release with PolicyVice open, a repair as a standard user (it must not run `taskkill.exe`), and an uninstall. The upgrade closes the running PolicyVice and needs no restart.
 - [ ] The update from the previous release, once published: Settings > Updates > Check now, then Install, with the MSI install and with a copy in a folder. PolicyVice opens again in the new version.
 - [ ] The policies in `policy/` load in the Group Policy editor, and each value in `HKLM\SOFTWARE\Policies\PolicyVice` has its effect: `DisableUpdateCheck`, `DisableUpdateInstall`, `DisableSignIn`, `StaySignedIn`, `ClientId` and `DisableHistory`.
 - [ ] Anything that failed is in the changelog or fixed before the release.

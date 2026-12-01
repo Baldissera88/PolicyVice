@@ -76,7 +76,10 @@ namespace PolicyVice.Tests
             UpdateInfo c = Updater.Check();
             T.Equal(1, fetched, "check asks GitHub");
             T.Check(c.Error == null && c.CheckedUtc != default(DateTime), "check has no error");
-            T.Check(!Updater.DueAt(DateTime.UtcNow.AddHours(1)), "no second check within the day");
+            T.Check(!Updater.DueAt(DateTime.UtcNow.AddSeconds(30)), "no second check within two minutes");
+            T.Check(Updater.DueAt(DateTime.UtcNow.AddMinutes(5)), "a check at the next start is due");
+            T.Equal(8, Updater.FirstCheckSeconds, "first check after 8 seconds");
+            T.Equal(6, Updater.RepeatHours, "repeat every 6 hours");
             T.Check(Updater.DueAt(DateTime.UtcNow.AddHours(21)), "a check is due after 20 hours");
 
             Updater.CheckOn = false;

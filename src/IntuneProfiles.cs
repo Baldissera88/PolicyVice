@@ -294,7 +294,7 @@ namespace PolicyVice
                 }
                 p = new IntuneProfile();
                 p.Id = r.PolicyId.Trim('{', '}');
-                p.Name = string.IsNullOrEmpty(r.PolicyName) ? p.Id : r.PolicyName;
+                p.Name = string.IsNullOrEmpty(r.PolicyName) ? "Unnamed profile (" + IdKey.Short(p.Id) + ")" : r.PolicyName;
                 p.BaseType = r.BaseType;
                 p.Kind = KindOf(r.BaseType, r.UnifiedPolicyType);
                 p.State = state;
@@ -692,7 +692,10 @@ namespace PolicyVice
         public IntuneDeviceInfo Device;
         public List<IntuneProfile> Profiles = new List<IntuneProfile>();
         public List<ProfileDefinition> Definitions = new List<ProfileDefinition>();
+        // Plain sentences for what could not be read, for the status bar.
         public List<string> Problems = new List<string>();
+        // The technical text behind each problem (status, error code), for a Details link.
+        public List<string> Details = new List<string>();
         public DateTime ReadUtc;
     }
 
@@ -700,6 +703,24 @@ namespace PolicyVice
     public static class IntuneReader
     {
         const int MaxPages = 40;
+        // A short pause between the calls of a loop over many profiles. Tests set it to 0.
+        public static int PauseMs = 150;
+
+        static void Pause(WaitHandle cancel)
+        {
+            if (PauseMs <= 0) return;
+            if (cancel != null) { if (cancel.WaitOne(PauseMs)) throw new OperationCanceledException(); }
+            else Thread.Sleep(PauseMs);
+        }
+
+        // Adds the sentence of an error to the problems once, and its technical text to the details.
+        static void Problem(IntuneResult res, Exception ex)
+        {
+            string text = GraphErrors.Sentence(ex);
+            if (!res.Problems.Contains(text)) res.Problems.Add(text);
+            GraphException ge = ex as GraphException;
+            res.Details.Add(ge != null && ge.Technical != null ? ge.Technical : ex.Message);
+        }
 
         public static IntuneResult Read(IGraphApi api, string intuneDeviceId, string entraDeviceId, WaitHandle cancel)
         {
@@ -712,6 +733,7 @@ namespace PolicyVice
                 if (res.Problems.Count == 0) res.Problems.Add("This device was not found in Intune.");
                 return res;
             }
+            Pause(cancel);
 
             // The report is what the Intune portal shows for the device.
             List<ReportRow> rows = new List<ReportRow>();
@@ -721,8 +743,9 @@ namespace PolicyVice
                 for (int page = 0; page < MaxPages; page++)
                 {
                     Check(cancel);
+                    if (page > 0) Pause(cancel);
                     GraphReply r = api.Post(IntuneReport.Path, IntuneReport.Body(id, skip, IntuneReport.PageSize));
-                    Fail(r, "the profile report", "DeviceManagementConfiguration.Read.All");
+                    Fail(r, "the profiles of this device", "DeviceManagementConfiguration.Read.All");
                     ReportPage p = IntuneReport.Parse(r.Json);
                     rows.AddRange(p.Rows);
                     skip += IntuneReport.PageSize;
@@ -730,7 +753,7 @@ namespace PolicyVice
                 }
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { res.Problems.Add("Profiles: " + ex.Message); }
+            catch (Exception ex) { Problem(res, ex); }
             res.Profiles = IntuneReport.ToProfiles(rows);
 
             try
@@ -740,13 +763,13 @@ namespace PolicyVice
                 {
                     Check(cancel);
                     GraphReply r = api.Get(url);
-                    Fail(r, "the template profile states", "DeviceManagementManagedDevices.Read.All");
+                    Fail(r, "the profile states", "DeviceManagementManagedDevices.Read.All");
                     IntuneReport.MergeStates(res.Profiles, r.Json);
                     url = ProfileParser.Next(r.Json);
                 }
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { res.Problems.Add("Template profiles: " + ex.Message); }
+            catch (Exception ex) { Problem(res, ex); }
 
             Dictionary<string, string> kinds = null;
             foreach (IntuneProfile p in res.Profiles)
@@ -757,22 +780,36 @@ namespace PolicyVice
                     kinds = Kinds(api, cancel);
                 }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { res.Problems.Add("Profile types: " + ex.Message); kinds = new Dictionary<string, string>(); }
+                catch (Exception ex) { Problem(res, ex); kinds = new Dictionary<string, string>(); }
                 break;
             }
 
+            int skipped = 0;
+            bool busy = false;
+            bool firstCall = true;
             foreach (IntuneProfile p in res.Profiles)
             {
                 Check(cancel);
                 if (p.State == ProfileStates.NotApplicable) continue;
+                // When Intune says it is busy, the next calls would be refused too: stop and say so once.
+                if (busy) { skipped++; continue; }
+                if (!firstCall) Pause(cancel);
+                firstCall = false;
                 try
                 {
                     ProfileDefinition d = Definition(api, p, kinds, cancel);
                     if (d != null) res.Definitions.Add(d);
                 }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { res.Problems.Add(p.Name + ": " + ex.Message); }
+                catch (Exception ex)
+                {
+                    GraphException ge = ex as GraphException;
+                    if (ge != null && ge.Throttled) { busy = true; skipped++; }
+                    Problem(res, new GraphException(GraphErrors.Sentence(ex), ge == null ? 0 : ge.Status, ge == null ? null : ge.Technical));
+                }
             }
+            if (busy && skipped > 0)
+                res.Problems.Add(skipped + (skipped == 1 ? " profile was" : " profiles were") + " not read, so some settings may not show their Intune profile. Try again in a minute.");
             IntuneReport.SortForDisplay(res.Profiles);
             return res;
         }
@@ -791,14 +828,14 @@ namespace PolicyVice
                 else if (r.Status != 404)
                 {
                     try { Fail(r, "the Intune device", "DeviceManagementManagedDevices.Read.All"); }
-                    catch (GraphException ex) { problems.Add("Device: " + ex.Message); return null; }
+                    catch (GraphException ex) { problems.Add(ex.Message); return null; }
                 }
             }
             url = IntuneDeviceInfo.ByEntraIdUrl(entraId);
             if (url == null) return null;
             GraphReply r2 = api.Get(url);
             try { Fail(r2, "the Intune device", "DeviceManagementManagedDevices.Read.All"); }
-            catch (GraphException ex) { problems.Add("Device: " + ex.Message); return null; }
+            catch (GraphException ex) { problems.Add(ex.Message); return null; }
             return IntuneDeviceInfo.FromList(r2.Json);
         }
 
@@ -880,10 +917,8 @@ namespace PolicyVice
             if (r.Status >= 200 && r.Status < 300) return;
             Dictionary<string, object> e = ImeJson.Get(r.Json, "error") as Dictionary<string, object>;
             string msg = IntuneDeviceInfo.S(e, "message");
-            if (r.Status == 401) throw new GraphException("The sign-in has expired. Sign in again.");
-            if (r.Status == 403) throw new GraphException("access denied to " + what + ". The account needs a role that can read Intune and consent to " + permission + ".");
-            if (r.Status == 404) throw new GraphException(what + " was not found.");
-            throw new GraphException("could not read " + what + " (HTTP " + r.Status + (string.IsNullOrEmpty(msg) ? "" : ": " + Txt.Short(msg, 200)) + ").");
+            string tech = "HTTP " + r.Status + " for " + what + (string.IsNullOrEmpty(IntuneDeviceInfo.S(e, "code")) ? "" : ", " + IntuneDeviceInfo.S(e, "code")) + (string.IsNullOrEmpty(msg) ? "" : ": " + Txt.Short(msg, 300));
+            throw new GraphException(GraphErrors.Explain(r.Status, msg, what, permission), r.Status, tech);
         }
 
         // Puts the result on the snapshot: device, profiles, and the profile of each matched setting.
@@ -925,9 +960,12 @@ namespace PolicyVice
             c.Device = res.Device;
             c.Profiles = res.Profiles;
             c.Definitions = res.Definitions;
-            Directory.CreateDirectory(folder);
             DataContractJsonSerializer ser = new DataContractJsonSerializer(typeof(IntuneCache), Json.Settings());
-            using (FileStream fs = File.Create(PathFor(folder, tenant))) ser.WriteObject(fs, c);
+            using (MemoryStream ms = new MemoryStream())
+            {
+                ser.WriteObject(ms, c);
+                SafeIo.WriteAtomic(PathFor(folder, tenant), ms.ToArray());
+            }
         }
 
         // The saved read when it is for this device, or null.
@@ -938,9 +976,18 @@ namespace PolicyVice
                 string p = PathFor(folder, tenant);
                 if (!File.Exists(p)) return null;
                 DataContractJsonSerializer ser = new DataContractJsonSerializer(typeof(IntuneCache), Json.Settings());
-                using (FileStream fs = File.OpenRead(p))
+                IntuneCache c;
+                try
                 {
-                    IntuneCache c = ser.ReadObject(fs) as IntuneCache;
+                    using (MemoryStream fs = new MemoryStream(SafeIo.ReadLimited(p, SafeIo.MaxSmallFile * 4))) c = ser.ReadObject(fs) as IntuneCache;
+                }
+                catch (Exception)
+                {
+                    // A file that cannot be read is kept aside, so the next save does not overwrite what may be mended.
+                    SafeIo.Quarantine(p);
+                    return null;
+                }
+                {
                     if (c == null) return null;
                     if (!string.IsNullOrEmpty(intuneDeviceId) && !string.Equals((c.IntuneDeviceId ?? "").Trim('{', '}'), intuneDeviceId.Trim('{', '}'), StringComparison.OrdinalIgnoreCase)) return null;
                     if (c.Profiles == null) c.Profiles = new List<IntuneProfile>();

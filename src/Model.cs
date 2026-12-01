@@ -21,6 +21,25 @@ namespace PolicyVice
         public const string MdmAdmx = "MDM (ADMX)";
         public const string Unmanaged = "Unmanaged";
         public const string Unknown = "Unknown";
+        // Owners found by Owners.Classify, from where the value sits. See docs/research/owners.md.
+        public const string MdmCsp = "MDM (CSP)";
+        public const string ConfigMgr = "Configuration Manager";
+        public const string OfficeCloud = "Office cloud policy";
+        public const string Office365 = "Microsoft 365 Apps";
+        public const string DefenderEndpoint = "Defender for Endpoint";
+        public const string WindowsDefault = "Windows default";
+
+        // True for the owners that Owners.Classify gives, which are not leftovers.
+        public static bool IsClassified(string source)
+        {
+            return source == MdmCsp || source == ConfigMgr || source == OfficeCloud || source == Office365 || source == DefenderEndpoint || source == WindowsDefault;
+        }
+
+        // True for sources that manage settings on purpose: a change from one of these to another matters.
+        public static bool IsManager(string source)
+        {
+            return source == Intune || source == OtherMdm || source == GroupPolicy || source == MdmAdmx || source == MdmCsp || source == ConfigMgr;
+        }
     }
 
     public static class FindingKinds
@@ -50,12 +69,36 @@ namespace PolicyVice
             get { return string.Equals(ProviderId, "MS DM Server", StringComparison.OrdinalIgnoreCase); }
         }
 
+        // Enrollments with no ProviderID that Windows keeps for its own use. They are not MDM servers and are not in
+        // Snapshot.Enrollments; they are in Snapshot.InternalEnrollments so a provider GUID can still be named.
+        [DataMember] public bool Internal;
+
+        // The enrollment types seen on devices (docs/research/owners.md). Microsoft does not document the numbers.
+        public static string TypeName(int type)
+        {
+            switch (type)
+            {
+                case 6: return "MDM with Entra join (Intune)";
+                case 12: return "Configuration Manager co-management";
+                case 26: return "Microsoft management platform (cloud)";
+                case 28: return "Local authority (Windows)";
+                case 30: return "Deploy authority (Windows)";
+                case 31: return "Cloud authority (Windows)";
+                case 32: return "Windows Update deployment service";
+                default: return "Enrollment type " + type;
+            }
+        }
+
+        // What to call this enrollment: Intune, Configuration Manager (co-management), Windows Update deployment service, ...
         public string ProviderName
         {
             get
             {
                 if (IsIntune) return "Intune";
-                return string.IsNullOrEmpty(ProviderId) ? "Unknown" : ProviderId;
+                if (string.Equals(ProviderId, "WMI_Bridge_SCCM_Server", StringComparison.OrdinalIgnoreCase)) return "Configuration Manager (co-management)";
+                if (string.Equals(ProviderId, "Microsoft Device Management", StringComparison.OrdinalIgnoreCase)) return "Microsoft management platform (cloud)";
+                if (string.IsNullOrEmpty(ProviderId)) return EnrollmentType == 32 ? TypeName(32) : Internal ? "Windows internal enrollment (type " + EnrollmentType + ")" : TypeName(EnrollmentType);
+                return ProviderId;
             }
         }
     }
@@ -212,6 +255,7 @@ namespace PolicyVice
         [DataMember] public string RsopNote;
         [DataMember] public int EventDays;
         [DataMember] public List<Enrollment> Enrollments = new List<Enrollment>();
+        [DataMember] public List<Enrollment> InternalEnrollments = new List<Enrollment>();
         [DataMember] public List<PolicySetting> Settings = new List<PolicySetting>();
         [DataMember] public List<MdmError> Errors = new List<MdmError>();
         [DataMember] public List<RegistryEntry> PolicyRegistry = new List<RegistryEntry>();
@@ -257,11 +301,23 @@ namespace PolicyVice
             return null;
         }
 
+        // The enrollment of this ID including the internal ones, to name a provider.
+        public Enrollment FindAnyEnrollment(string id)
+        {
+            Enrollment e = FindEnrollment(id);
+            if (e != null || string.IsNullOrEmpty(id) || InternalEnrollments == null) return e;
+            string k = id.Trim('{', '}');
+            foreach (Enrollment i in InternalEnrollments)
+                if (string.Equals(i.Id.Trim('{', '}'), k, StringComparison.OrdinalIgnoreCase)) return i;
+            return null;
+        }
+
         public void Save(string path)
         {
-            using (FileStream fs = File.Create(path))
+            using (MemoryStream ms = new MemoryStream())
             {
-                Save(fs);
+                Save(ms);
+                SafeIo.WriteAtomic(path, ms.ToArray());
             }
         }
 
@@ -273,6 +329,7 @@ namespace PolicyVice
 
         public static Snapshot Load(string path)
         {
+            if (new FileInfo(path).Length > SafeIo.MaxSnapshotFile) throw new InvalidDataException("This snapshot is too large to open.");
             using (FileStream fs = File.OpenRead(path))
             {
                 return Load(fs);
@@ -287,6 +344,7 @@ namespace PolicyVice
                 if (s == null || s.Tool != "PolicyVice") throw new InvalidDataException("This is not a PolicyVice snapshot.");
                 if (s.Settings == null) s.Settings = new List<PolicySetting>();
                 if (s.Enrollments == null) s.Enrollments = new List<Enrollment>();
+                if (s.InternalEnrollments == null) s.InternalEnrollments = new List<Enrollment>();
                 if (s.Errors == null) s.Errors = new List<MdmError>();
                 if (s.PolicyRegistry == null) s.PolicyRegistry = new List<RegistryEntry>();
                 if (s.AdmxFiles == null) s.AdmxFiles = new List<AdmxFile>();
@@ -315,6 +373,8 @@ namespace PolicyVice
             DataContractJsonSerializerSettings s = new DataContractJsonSerializerSettings();
             s.DateTimeFormat = new DateTimeFormat("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fffK");
             s.UseSimpleDictionaryFormat = true;
+            // A made-up file cannot make the reader build an endless graph.
+            s.MaxItemsInObjectGraph = 5000000;
             return s;
         }
     }
@@ -324,6 +384,7 @@ namespace PolicyVice
         public static string SplitCamel(string s)
         {
             if (string.IsNullOrEmpty(s)) return s;
+            s = WithoutTypePrefix(s);
             StringBuilder b = new StringBuilder(s.Length + 8);
             for (int i = 0; i < s.Length; i++)
             {
@@ -338,6 +399,21 @@ namespace PolicyVice
                 b.Append(c);
             }
             return b.ToString().Replace("  ", " ").Trim();
+        }
+
+        // Value names such as fDenyTSConnections, tWhiteList or szServerName start with a letter for the type (flag, text, string).
+        // Without this they read "f Deny TS Connections" and "t White List". Only f, b, n, t and dw, sz, str count, and only when a
+        // capital letter and a lower-case letter follow, so names like "iPhone" or "AllowFoo" are left as they are.
+        public static string WithoutTypePrefix(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s.Length < 4) return s;
+            string[] prefixes = { "f", "b", "n", "t", "dw", "sz", "str" };
+            foreach (string p in prefixes)
+            {
+                if (s.Length <= p.Length + 1 || !s.StartsWith(p, StringComparison.Ordinal)) continue;
+                if (char.IsUpper(s[p.Length]) && char.IsLower(s[p.Length + 1]) && !s.Contains("_")) return s.Substring(p.Length);
+            }
+            return s;
         }
 
         public static string Short(string s, int max)

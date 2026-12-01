@@ -100,7 +100,7 @@ namespace PolicyVice.Tests
             PolicySetting mdmHide = Find(s, Layers.Mdm, "WindowsLogon", "HideFastUserSwitching");
             Check(hide != null && hide.Has(FindingKinds.Conflict) && mdmHide != null && mdmHide.Has(FindingKinds.Conflict), "HideFastUserSwitching conflict between Intune and a GPO");
             PolicySetting lua = Find(s, Layers.Registry, @"Microsoft\Windows\CurrentVersion\Policies\System", "EnableLUA");
-            Check(lua != null && lua.Source == Sources.Unknown && lua.Findings.Count == 0, "Windows defaults are not flagged");
+            Check(lua != null && lua.Source == Sources.WindowsDefault && lua.Findings.Count == 0, "Windows defaults are not flagged");
 
             PolicySetting defer = Find(s, Layers.Mdm, "Update", "DeferQualityUpdatesPeriodInDays");
             Check(defer != null && defer.Has(FindingKinds.Error) && defer.Findings.Count == 1, "a failed setting that was never applied is shown once");

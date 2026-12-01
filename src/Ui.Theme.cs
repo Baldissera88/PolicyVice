@@ -64,6 +64,13 @@ namespace PolicyVice
             t.OkFg = Hex(p.OkFg);
             t.Zebra = Hex(p.Zebra);
             t.Header = Hex(p.Header);
+            // In Vice a failure is red, well away from the magenta accent, so it never looks like a selection.
+            if (p.Name == "Vice")
+            {
+                t.ErrBg = Hex(0x47151F);
+                t.ErrFg = Hex(0xFF6464);
+                t.Pressed = Mix(t.Card, Hex(0xFF78DC), 0.15f);
+            }
             return t;
         }
 

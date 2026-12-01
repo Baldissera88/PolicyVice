@@ -80,6 +80,60 @@ namespace PolicyVice
             }
         }
 
+        // A name for a provider GUID of PolicyManager (the enrollment ID) or an enrollment ID anywhere it is shown:
+        // "Intune (anna@contoso.com)", "AirWatchMDM", or "removed enrollment 5c2e9a71" when this device has no such enrollment.
+        public static string ProviderLabel(Snapshot s, string guid)
+        {
+            if (string.IsNullOrEmpty(guid)) return "unknown provider";
+            Enrollment e = s == null ? null : s.FindAnyEnrollment(guid);
+            string id = guid.Trim('{', '}');
+            if (e == null) return "removed enrollment " + IdKey.Short(id);
+            string who = string.IsNullOrEmpty(e.Upn) ? "" : " (" + e.Upn + ")";
+            return e.ProviderName + who;
+        }
+
+        // A registry path with its GUIDs named and what the key is for, for the "access denied" list and details:
+        // "HKLM\...\Enrollments\<id>" becomes "... Enrollments\Intune (anna@contoso.com)".
+        public static string PathLabel(Snapshot s, string path)
+        {
+            if (string.IsNullOrEmpty(path)) return path;
+            string shown = RxGuidInPath.Replace(path, delegate (Match m)
+            {
+                string label = ProviderLabel(s, m.Value);
+                return s != null && s.FindAnyEnrollment(m.Value) != null ? label : m.Value;
+            });
+            string what = KeyPurpose(path);
+            return what == null ? shown : shown + " (" + what + ")";
+        }
+
+        // Text with every enrollment GUID in it replaced by the enrollment's name (grid cells, change details).
+        // A GUID that is not an enrollment on this device is left as it is: it may be a tenant or app ID.
+        public static string Named(Snapshot s, string text)
+        {
+            if (string.IsNullOrEmpty(text) || s == null) return text;
+            return RxGuidInPath.Replace(text, delegate (Match m)
+            {
+                return s.FindAnyEnrollment(m.Value) != null ? ProviderLabel(s, m.Value) : m.Value;
+            });
+        }
+
+        static readonly Regex RxGuidInPath = new Regex(@"\{?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}?", RegexOptions.Compiled);
+
+        // What a key that PolicyVice reads is for.
+        public static string KeyPurpose(string path)
+        {
+            if (path == null) return null;
+            string p = path.ToLowerInvariant();
+            if (p.Contains(@"\intunemanagementextension")) return "Intune Management Extension: state of apps and scripts";
+            if (p.Contains(@"\policymanager\providers")) return "settings that one MDM provider sent";
+            if (p.Contains(@"\policymanager\admxinstalled")) return "ingested ADMX files";
+            if (p.Contains(@"\policymanager")) return "MDM policy results";
+            if (p.Contains(@"\enrollments")) return "MDM enrollments";
+            if (p.Contains(@"\software\policies") || p.Contains(@"\currentversion\policies")) return "policy values";
+            if (p.Contains(@"\identitystore")) return "Windows sign-in cache";
+            return null;
+        }
+
         // A readable MDM area: ADMX_TerminalServer becomes "Terminal Server (ADMX)",
         // office16v2~Policy~L_MicrosoftOfficeSystem~L_SecuritySettings becomes "Office 16: Microsoft Office System > Security Settings".
         public static string Area(string area)
@@ -133,9 +187,36 @@ namespace PolicyVice
         }
     }
 
+    // The one form of an Intune object ID: the GUID inside the text, in lower case. The Intune Management Extension writes
+    // IDs as app_revision, {app}, in capitals, or with a hash behind them; Graph and the saved names use the plain GUID.
+    public static class IdKey
+    {
+        static readonly Regex RxInside = new Regex("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}", RegexOptions.Compiled);
+
+        // The first GUID in the text, lower case, or null when there is none.
+        public static string Normalize(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            Match m = RxInside.Match(id);
+            return m.Success ? m.Value.ToLowerInvariant() : null;
+        }
+
+        // The first eight characters, enough to tell two IDs apart on screen and in a ticket.
+        public static string Short(string id)
+        {
+            string k = Normalize(id) ?? (id ?? "").Trim('{', '}');
+            return k.Length <= 8 ? k : k.Substring(0, 8);
+        }
+    }
+
     // Names of Intune apps, scripts and remediations from Microsoft Graph, kept per tenant so they show offline.
+    // An ID that Intune says does not exist any more (404) is kept too, as "#deleted yyyy-MM-dd", so it is not asked again at
+    // every start. The deleted mark is looked at again after DeletedKeepDays, because an ID can only come back by a restore.
     public static class NameCache
     {
+        public const string DeletedPrefix = "#deleted";
+        public const int DeletedKeepDays = 30;
+
         public static string Folder
         {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PolicyVice"); }
@@ -147,22 +228,55 @@ namespace PolicyVice
             return Path.Combine(Folder, "IntuneNames-" + t + ".tsv");
         }
 
+        public static bool IsDeleted(string value)
+        {
+            return value != null && value.StartsWith(DeletedPrefix, StringComparison.Ordinal);
+        }
+
+        public static string DeletedMark(DateTime nowUtc)
+        {
+            return DeletedPrefix + " " + nowUtc.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        // When the ID was found deleted, or null when the mark has no date.
+        public static DateTime? DeletedOn(string value)
+        {
+            if (!IsDeleted(value)) return null;
+            DateTime d;
+            string t = value.Substring(DeletedPrefix.Length).Trim();
+            return DateTime.TryParseExact(t, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out d) ? (DateTime?)d : null;
+        }
+
+        // The number of real names, without the deleted marks.
+        public static int Count(Dictionary<string, string> names)
+        {
+            int n = 0;
+            if (names != null) foreach (string v in names.Values) if (!IsDeleted(v)) n++;
+            return n;
+        }
+
         public static Dictionary<string, string> Load(string tenant)
         {
             return LoadFile(FileFor(tenant));
         }
 
+        // Never throws. A file that is too large or cannot be read is kept aside, and the names start empty.
         public static Dictionary<string, string> LoadFile(string path)
         {
             Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
                 if (!File.Exists(path)) return d;
-                foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
+                string text;
+                try { text = Encoding.UTF8.GetString(SafeIo.ReadLimited(path, SafeIo.MaxSmallFile)); }
+                catch (InvalidDataException) { SafeIo.Quarantine(path); return d; }
+                foreach (string raw in text.Split('\n'))
                 {
+                    string line = raw.TrimEnd('\r');
                     int tab = line.IndexOf('\t');
                     if (tab <= 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
-                    d[line.Substring(0, tab)] = line.Substring(tab + 1);
+                    string key = IdKey.Normalize(line.Substring(0, tab)) ?? line.Substring(0, tab);
+                    d[key] = line.Substring(tab + 1);
                 }
             }
             catch (Exception) { }
@@ -186,11 +300,14 @@ namespace PolicyVice
 
         public static void SaveFile(string path, Dictionary<string, string> names)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
             StringBuilder b = new StringBuilder("# Names of Intune apps, scripts and remediations, from Microsoft Graph\r\n");
             foreach (KeyValuePair<string, string> kv in names)
-                b.Append(kv.Key).Append('\t').Append((kv.Value ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ')).Append("\r\n");
-            File.WriteAllText(path, b.ToString(), new UTF8Encoding(false));
+            {
+                string key = IdKey.Normalize(kv.Key) ?? (kv.Key ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
+                if (key.Length == 0) continue;
+                b.Append(key).Append('\t').Append((kv.Value ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ')).Append("\r\n");
+            }
+            SafeIo.WriteAtomic(path, b.ToString(), new UTF8Encoding(false));
         }
 
         public static void Delete(string tenant)
@@ -198,25 +315,52 @@ namespace PolicyVice
             try { File.Delete(FileFor(tenant)); } catch (Exception) { }
         }
 
-        // Fills in names from the cache. Graph names replace names from the logs, which can be out of date.
+        // Fills in names from the cache. Graph names replace names from the logs, which can be out of date. An ID that is marked
+        // deleted gets Deleted = true. Returns how many items got a name.
         public static int Apply(List<ImeItem> items, Dictionary<string, string> names)
         {
             if (items == null || names == null || names.Count == 0) return 0;
             int n = 0;
             foreach (ImeItem it in items)
             {
-                if (string.IsNullOrEmpty(it.Id)) continue;
-                string id = it.Id.Trim('{', '}');
-                int us = id.IndexOf('_');
-                if (us > 0) id = id.Substring(0, us);
+                if (it == null) continue;
+                string id = IdKey.Normalize(it.Id);
+                if (id == null) continue;
                 string name;
-                if (names.TryGetValue(id, out name) && !string.IsNullOrEmpty(name))
+                if (!names.TryGetValue(id, out name) || string.IsNullOrEmpty(name)) continue;
+                if (IsDeleted(name))
                 {
-                    it.Name = name;
-                    n++;
+                    it.Deleted = true;
+                    continue;
                 }
+                it.Name = name;
+                it.Deleted = false;
+                n++;
             }
             return n;
+        }
+
+        // The items that still have no name and are not known to be deleted, one per ID, for a lookup one by one.
+        public static List<ImeItem> Unresolved(List<ImeItem> items, Dictionary<string, string> names, DateTime nowUtc)
+        {
+            List<ImeItem> list = new List<ImeItem>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (items == null) return list;
+            foreach (ImeItem it in items)
+            {
+                if (it == null || it.Kind == ImeKinds.Agent) continue;
+                string id = IdKey.Normalize(it.Id);
+                if (id == null || !seen.Add(id)) continue;
+                string v;
+                if (names != null && names.TryGetValue(id, out v))
+                {
+                    if (!IsDeleted(v)) continue;
+                    DateTime? on = DeletedOn(v);
+                    if (on.HasValue && (nowUtc.ToUniversalTime() - on.Value).TotalDays <= DeletedKeepDays) continue;
+                }
+                list.Add(it);
+            }
+            return list;
         }
     }
 }

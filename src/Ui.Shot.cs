@@ -63,6 +63,7 @@ namespace PolicyVice
                 case "help": HelpMenu(); break;
                 case "account": ShowAccountMenu(); break;
                 case "lookup": page = new LookupDialog(theme, snap, o.Select); break;
+                case "palette": OpenPalette(o.Select); break;
             }
             if (page != null)
             {

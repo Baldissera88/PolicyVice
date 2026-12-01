@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="B0059C92-14F3-44AC-8EB6-26FB15E25F07"
+  <Product Id="80A84CEF-8C02-4263-BF7B-9717809FBA1A"
            Name="PolicyVice"
            Language="1033"
            Codepage="1252"
-           Version="2.0.0"
+           Version="2.1.0"
            Manufacturer="Daniel L. Baldissera"
            UpgradeCode="3C84D289-D136-4103-B7CB-9E978F088172">
 
@@ -19,11 +19,13 @@
     <!-- A running PolicyVice holds PolicyVice.exe open, so an upgrade or uninstall would stall on files in use.
          Close it first, as SYSTEM, which also ends a copy running as administrator, before the files are installed.
          The old version is removed after the installation, because Windows Installer allows no action
-         between InstallInitialize and RemoveExistingProducts (error 2613). -->
+         between InstallInitialize and RemoveExistingProducts (error 2613).
+         Not in a repair (REINSTALL): a repair is the one run a standard user can start, and nothing should run as SYSTEM then.
+         The command names taskkill.exe by its full path, so no search order decides what runs as SYSTEM. -->
     <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
-    <CustomAction Id="ClosePolicyVice" Directory="SystemFolder" ExeCommand="taskkill.exe /F /IM PolicyVice.exe" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="ClosePolicyVice" Directory="SystemFolder" ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /IM PolicyVice.exe" Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
-      <Custom Action="ClosePolicyVice" After="InstallInitialize" />
+      <Custom Action="ClosePolicyVice" After="InstallInitialize">NOT REINSTALL</Custom>
     </InstallExecuteSequence>
 
     <Media Id="1" Cabinet="policyvice.cab" EmbedCab="yes" />
@@ -43,7 +45,7 @@
         <Directory Id="INSTALLDIR" Name="PolicyVice">
 
           <Component Id="PolicyViceExe" Guid="7E32574D-347F-41D9-A29E-453066F94B6E" Win64="yes">
-            <File Id="PolicyViceExe" Name="PolicyVice.exe" Source="PolicyVice.exe" KeyPath="yes" DefaultVersion="2.0.0.0">
+            <File Id="PolicyViceExe" Name="PolicyVice.exe" Source="PolicyVice.exe" KeyPath="yes" DefaultVersion="2.1.0.0">
               <Shortcut Id="StartMenuShortcut"
                         Directory="ProgramMenuFolder"
                         Name="PolicyVice"

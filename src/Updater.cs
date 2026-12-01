@@ -26,6 +26,8 @@ namespace PolicyVice
         public string MsiDigest, ExeDigest;
         public string Notes;
         public DateTime CheckedUtc;
+        // The release is out but its files are not attached yet.
+        public bool Publishing;
     }
 
     // Checks the GitHub releases of PolicyVice for a newer version, and can install it.
@@ -116,11 +118,17 @@ namespace PolicyVice
             }
         }
 
-        // At most once a day. 20 hours, so a start at about the same time each day still checks.
+        // PolicyVice asks GitHub at every start, this long after the window opens, and again every RepeatHours while it stays open.
+        public const int FirstCheckSeconds = 8;
+        public const int RepeatHours = 6;
+        // Two checks closer than this are one (a second copy started at once, a timer that fires twice).
+        public static readonly TimeSpan MinGap = TimeSpan.FromMinutes(2);
+
+        // True when a check may run now: not within MinGap of the last one. Used at the start and by the 6-hour timer.
         public static bool DueAt(DateTime nowUtc)
         {
             DateTime? last = LastChecked;
-            return last == null || last.Value > nowUtc || nowUtc - last.Value > TimeSpan.FromHours(20);
+            return last == null || last.Value > nowUtc || nowUtc - last.Value >= MinGap;
         }
 
         public static void CheckAsync(Action<UpdateInfo> done)
@@ -141,6 +149,7 @@ namespace PolicyVice
             {
                 Parse(Fetch(ApiUrl), Current, r);
                 r.CheckedUtc = DateTime.UtcNow;
+                if (StillPublishing(r)) { Last = r; return r; }
                 SetPref("UpdateChecked", r.CheckedUtc.Ticks.ToString(CultureInfo.InvariantCulture));
                 Last = r;
             }
@@ -151,6 +160,17 @@ namespace PolicyVice
             }
             catch (Exception) { r.Error = "GitHub could not be reached."; }
             return r;
+        }
+
+        // A new release whose files are not attached yet: GitHub Actions adds them a few minutes after the release is published.
+        // It is not offered then, and the check is not counted, so the next start or the next timer asks again.
+        public static bool StillPublishing(UpdateInfo r)
+        {
+            if (r == null || !r.Newer || r.SumsUrl != null || r.MsiDigest != null || r.ExeDigest != null) return false;
+            r.Newer = false;
+            r.Publishing = true;
+            r.Error = "PolicyVice " + r.Latest + " is being published. Its files are added a few minutes after the release; check again then.";
+            return true;
         }
 
         static readonly Regex RxTag = new Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");

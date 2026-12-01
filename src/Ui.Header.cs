@@ -29,10 +29,9 @@ namespace PolicyVice
             header.Layout += delegate { FitHeader(); };
             foreach (FlatButton b in headerButtons) b.SizeChanged += delegate { FitHeader(); };
             Shown += delegate { FitHeader(); };
-            subtitle.AutoSize = false;
-            subtitle.AutoEllipsis = true;
-            subtitle.Height = Fonts.Small.Height + Dpi.S(4);
             BuildAccountButton();
+            toolbar.SizeChanged += delegate { PlaceToolbar(); };
+            header.Resize += delegate { PlaceToolbar(); LayoutRow2(); };
             FitHeader();
         }
 
@@ -91,9 +90,82 @@ namespace PolicyVice
                 toolbar.ResumeLayout(true);
                 // A folded button keeps the place of More, so the menu it opens drops from there.
                 foreach (FlatButton b in shown) if (!b.Visible) b.Location = bMore.Location;
-                subtitle.Width = Math.Max(Dpi.S(40), header.ClientSize.Width - subtitle.Left - Dpi.S(16));
             }
             finally { fitting = false; }
+            PlaceToolbar();
+            LayoutRow2();
+        }
+
+        // The buttons stay at the right end of the first row whatever their number.
+        void PlaceToolbar()
+        {
+            int w = toolbar.PreferredSize.Width;
+            toolbar.Location = new Point(Math.Max(0, header.ClientSize.Width - w - Dpi.S(8)), Dpi.S(4));
+        }
+
+        // The second row: where you are, the facts of the device as chips, and the search field at the right end.
+        void LayoutRow2()
+        {
+            int w = header.ClientSize.Width;
+            if (w <= 0) return;
+            int y = Dpi.S(54), left = Dpi.S(20), right = Dpi.S(16);
+            int searchW = Math.Min(HeaderSearch.NaturalWidth, Math.Max(Dpi.S(34), w / 4));
+            if (w < Dpi.S(620)) searchW = Dpi.S(34);
+            hsearch.SetBounds(w - right - searchW, y - Dpi.S(2), searchW, Dpi.S(28));
+            int room = hsearch.Left - Dpi.S(12) - left;
+            int crumbW = Math.Min(crumb.PreferredWidth, Math.Max(Dpi.S(80), room * 2 / 5));
+            crumb.SetBounds(left, y - Dpi.S(1), Math.Max(0, crumbW), Dpi.S(26));
+            int fx = left + crumbW + Dpi.S(14);
+            facts.SetBounds(fx, y, Math.Max(0, hsearch.Left - Dpi.S(12) - fx), Dpi.S(24));
+        }
+
+        // "2026-12-01 20:12:34" as "20:12" for today and "2026-11-30 20:12" for another day.
+        static string ShortStamp(string stamp)
+        {
+            DateTime t;
+            if (!DateTime.TryParse(stamp, Inv, System.Globalization.DateTimeStyles.None, out t)) return stamp;
+            return t.Date == DateTime.Now.Date ? t.ToString("HH:mm", Inv) : t.ToString("yyyy-MM-dd HH:mm", Inv);
+        }
+
+        // The crumb: the tab, and the setting, app or event that is selected on it.
+        void UpdateCrumb()
+        {
+            if (tabs == null || tabIds.Count == 0) return;
+            string root = tabTitles[Math.Max(0, Math.Min(tabTitles.Count - 1, tabs.Selected))];
+            string item = null;
+            switch (CurrentTab)
+            {
+                case IdSettings: item = settings.Current == null ? null : settings.Current.DisplayName; break;
+                case IdIntune: item = ime.Current == null ? null : ImeName(ime.Current); break;
+                case IdEvents: item = events.Current == null ? null : events.Current.Setting; break;
+                case IdChanges: item = changes.Current == null ? null : changes.Current.Setting; break;
+                case IdProfiles: item = profiles.Current == null ? null : profiles.Current.Name; break;
+            }
+            if (string.IsNullOrEmpty(item)) crumb.ShowPage(root);
+            else crumb.ShowTrail(root, item);
+            LayoutRow2();
+        }
+
+        // The facts of the device as chips: name, join type, tenant, account, last sync and Windows.
+        void UpdateFacts()
+        {
+            List<string> f = new List<string>();
+            if (snap != null)
+            {
+                if (snapFile != null) f.Add("Snapshot");
+                else if (demo) f.Add("Demo data");
+                f.Add(snap.Computer);
+                DeviceInfo d = snap.Device ?? new DeviceInfo();
+                string join = d.Get("Join type");
+                if (!string.IsNullOrEmpty(join)) f.Add(join);
+                string tenant = d.Get("Tenant name");
+                if (!string.IsNullOrEmpty(tenant)) f.Add(tenant);
+                if (SignedIn) f.Add(AccountName());
+                string sync = d.Get("Last successful sync");
+                if (!string.IsNullOrEmpty(sync)) f.Add("Synced " + ShortStamp(sync));
+                if (!string.IsNullOrEmpty(snap.OsVersion)) f.Add(snap.OsVersion);
+            }
+            facts.Items = f.ToArray();
         }
 
         ContextMenuStrip MoreMenu()

@@ -1,8 +1,8 @@
 # Testing PolicyVice on a real device
 
-This checklist is for PolicyVice 2.0.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
+This checklist is for PolicyVice 2.1.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
 
-Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0.
+Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0.
 
 ## Before you start
 
@@ -151,7 +151,7 @@ Compare with **Devices > (the device) > Device configuration** in the Intune adm
 
 ## 13. Look up a setting and Copy for ticket
 
-- [ ] **Ctrl+K**, or Help > Look up a setting, opens the lookup. Search for `AllowRealtimeMonitoring`, for a Group Policy name such as *Turn off real-time protection*, and for a CSP URI. Each finds the setting.
+- [ ] **Help > Look up a setting**, or a catalog entry in the Ctrl+K box, opens the lookup. Search for `AllowRealtimeMonitoring`, for a Group Policy name such as *Turn off real-time protection*, and for a CSP URI. Each finds the setting.
 - [ ] The detail shows the values, the Group Policy counterpart and the CSP URI. It says whether this device has the setting, and **Show on the Settings tab** opens it.
 - [ ] From the command line: `PolicyVice.exe /explain AllowRealtimeMonitoring /out explain.txt` writes the text. A name that does not exist exits with 1.
 - [ ] **Copy for ticket** on a setting (the button, or right-click) puts a short text on the clipboard. Paste it in a mail: it has no tenant ID or device ID, and is short enough to read.
@@ -170,14 +170,14 @@ Set each value under `HKLM\SOFTWARE\Policies\PolicyVice` (or import the files in
 
 ## 15. Updates
 
-- [ ] Settings > Updates > **Check now** shows the newest release on GitHub.
+- [ ] Settings > Updates > **Check now** shows the newest release on GitHub. Part 22 covers the timing and What's new.
 - [ ] With a newer release published: the banner offers **Update**. **Install** is off until it is turned on in Settings, then it downloads, checks the checksum, closes, installs and opens again.
 
 ## 16. Upgrade
 
 - [ ] With PolicyVice 0.3.x open (also as administrator), install the new `PolicyVice.msi` by double-clicking and with `msiexec /i PolicyVice.msi /qn`. PolicyVice closes, the upgrade finishes without a restart, and **Apps** in Settings lists only the new version.
 - [ ] Your settings under `HKCU\Software\PolicyVice` and your saved names are still there.
-- [ ] A snapshot saved by 0.3.x opens in 2.0.0.
+- [ ] A snapshot saved by 0.3.x opens in 2.1.0.
 
 ## 17. Look and feel
 
@@ -186,6 +186,81 @@ Set each value under `HKLM\SOFTWARE\Policies\PolicyVice` (or import the files in
 - [ ] In a narrow window the buttons fold into **More**, and the account button stays in view.
 - [ ] **Alt+Left** and **Alt+Right**, and the mouse side buttons, go back and forward between tabs and settings.
 - [ ] The window opens at the same size and place next time.
+
+## 18. Names that stay names
+
+Needs a sign-in and a device with apps from Intune. Compare with **Apps** and **Scripts** in the Intune admin center.
+
+- [ ] After sign-in, the Overview, the Intune apps and scripts tab, the Changes tab, the detail pane, the tab counts and a copied ticket show the Intune name of every Win32 app, platform script and remediation. None shows a bare GUID.
+- [ ] Include an app that is not a Win32 app (a Microsoft Store app or a Microsoft 365 Apps app) and a user-assigned app, if you have them.
+- [ ] Delete a test app in Intune that the device already reported on. After the next read, it shows **Deleted in Intune** with the short ID, and not the GUID. Start PolicyVice again: it shows the same without asking Intune again for it (the mark is kept for 30 days per tenant, in `IntuneNames-<tenant>.tsv`).
+- [ ] The Orphans, the details, the events and the Changes tab name a provider as `Intune (user)` or `removed enrollment <short id>`. **Access denied** names the enrollment in a key path.
+- [ ] **Settings > Names and sign-in > Forget** removes the deleted marks too.
+
+## 19. Intune busy
+
+- [ ] With a tenant that throttles, or by pressing **Get names and profiles now** several times in a row, the status bar says "Intune is busy (too many requests)" in one sentence and has a **Details** link. It never shows JSON.
+- [ ] The rest of the window keeps working, and names that were read stay.
+- [ ] Press **Get names and profiles now** again after a minute: the read finishes.
+
+## 20. Owners of policy values
+
+Use an elevated PowerShell for the test values, and remove them afterwards. Press Refresh after each change.
+
+```powershell
+New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Cloud\Office\16.0\Test' -Force | Out-Null
+Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Cloud\Office\16.0\Test' -Name 'PolicyViceTest' -Value 1 -Type DWord
+New-Item -Path 'HKLM:\SOFTWARE\Policies\PolicyViceTest' -Force | Out-Null
+Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\PolicyViceTest' -Name 'Test' -Value 1 -Type DWord
+Remove-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Cloud\Office\16.0\Test' -Recurse
+Remove-Item -Path 'HKLM:\SOFTWARE\Policies\PolicyViceTest' -Recurse
+```
+
+- [ ] The `Cloud\Office` value shows source **Office cloud policy**. The `PolicyViceTest` value stays **Unmanaged**.
+- [ ] On a device with the Configuration Manager client: the `WUServer` value shows **Configuration Manager**. On a device without it, the value stays Unmanaged.
+- [ ] On a device with Defender for Endpoint: values under `Windows Advanced Threat Protection` show **Defender for Endpoint**. Values under `Windows Defender\Policy Manager` show **MDM (CSP)**.
+- [ ] Values under `Microsoft\Office\16.0\Common\OfficeUpdate` show **Microsoft 365 Apps**.
+- [ ] `CurrentVersion\Policies\System` values that are the Windows default show **Windows default**. A value that differs stays Unknown or Unmanaged.
+- [ ] Edge, Google and Adobe values stay **Unmanaged**, with "maybe" in the details.
+- [ ] After you remove an Intune profile that had ADMX-backed settings, a value it left behind says "left by a removed Intune setting".
+- [ ] Check ten **Unmanaged values** and **Orphans** on your device against what you know. Write down every one with a wrong owner, with its key path, for [docs/research/owners.md](research/owners.md).
+
+## 21. Since last time and the Changes tab
+
+- [ ] Start PolicyVice twice a few minutes apart without changing anything. The second start says nothing changed, not "108 changes".
+- [ ] Sign in after the start: the profiles and names that arrive do not appear as changes.
+- [ ] Press **Refresh** twice in one run. The comparison is still with the read before this start.
+- [ ] Change a policy (a test value as in part 7, or a profile in Intune and a sync), start PolicyVice again: the Overview lists that change, and the chart of the last 7 days counts it.
+- [ ] A setting that only moved from Unknown to Unmanaged (for example when you start without administrator rights) is not listed.
+- [ ] Value names such as `tWhiteList` or `fDenyTSConnections` read as "White List" and "Deny TS Connections".
+- [ ] The **Changes** tab and its detail pane show names for providers and enrollments, never a bare provider GUID.
+- [ ] Close PolicyVice during a read, and run `PolicyVice.exe --demo`: neither adds a file to `History`.
+
+## 22. Updates, What's new and Ctrl+K
+
+- [ ] About 8 seconds after PolicyVice opens, it checks GitHub. With the window open for 6 hours, it checks again.
+- [ ] A release that is published but has no files yet is not offered: the message says it is being published.
+- [ ] **Settings > Updates > What's new** shows the newest three versions from the change log, with the running one marked. **Show all** shows the rest, and the button then says **Show fewer**. It works without a network.
+- [ ] **Ctrl+K** opens the box. Type `sync`, `defender`, the name of a profile, an app, an event and a Settings page. Each finds its row. Up and Down move, **Enter** does it, **Esc** closes. A setting on the device opens in the Settings tab, a profile on the Intune profiles tab, a catalog entry in Look up a setting, and an action runs (Refresh, Sync, Sign in, Copy for ticket, Export).
+
+## 23. Device report and the new look
+
+- [ ] **Export > Device report** saves an HTML page, and with Microsoft Edge on the PC a PDF next to it. The page starts with one sentence, then the key figures, the findings, the profiles with problems, the failed apps and scripts, and the settings by area.
+- [ ] The report has no tenant ID, device ID, link or e-mail address, and it opens in a browser without loading anything from the network.
+- [ ] The Overview opens with one line, number cards and a **Needs attention** list. The header chips show the device name, join type, tenant, account, last sync and Windows version.
+- [ ] The details of a setting, app, event and change say what happened, the likely why and what to do, with the evidence in a box. **Open in LogVice** opens the log at the right line, or the log, if LogVice cannot.
+- [ ] In the **Vice** theme a failure is red, not pink. Look at every tab in three themes at 125% and 150% scaling.
+- [ ] With Windows animations off (Settings > Accessibility > Visual effects), and in a Remote Desktop session, nothing animates.
+- [ ] **Enrollments** lists the MDM enrollments first, then the ones Windows keeps for itself, with the group **Windows internal**.
+
+## 24. Start time, security and the MSI
+
+- [ ] `PolicyVice.exe --timing` writes `%TEMP%\PolicyVice-start.txt` with a time for each step of the start.
+- [ ] Break a saved file on purpose (for example write text into `IntuneNames-<tenant>.tsv`): PolicyVice starts, and the file is kept as `IntuneNames-<tenant>.tsv.broken-<time>`.
+- [ ] A CSV export of a device with a value that starts with `=`, `+`, `-` or `@` shows it as text in Excel, not as a formula.
+- [ ] Open the device report and a changes report in a browser: no script runs and no request leaves the PC.
+- [ ] MSI as an administrator: an upgrade or uninstall with PolicyVice open closes it. A repair started by a standard user (`msiexec /fa PolicyVice.msi`, or **Repair** in Apps) does not run `taskkill.exe`.
+- [ ] `msiexec /i PolicyVice.msi /qn` over 2.0.x or 0.3.x finishes without error 2613 and without a restart.
 
 ## What to send back
 

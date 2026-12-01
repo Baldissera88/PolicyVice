@@ -8,20 +8,12 @@ namespace PolicyVice
     using System.Threading;
     using Microsoft.Win32;
 
-    // Read-only Microsoft Graph sign-in with the device code flow, used only to look up names of Intune apps,
-    // platform scripts and remediations. The token is kept in memory and never saved.
+    // Microsoft Graph over HTTP. The sign-in token goes only to graph.microsoft.com and login.microsoftonline.com, over HTTPS,
+    // and no call that carries a token follows a redirect.
     public static class Graph
     {
         // Microsoft Graph Command Line Tools, the app Microsoft Graph PowerShell signs in with.
         public const string DefaultClientId = SignInConfig.DefaultClientId;
-        public const string Scopes = "https://graph.microsoft.com/DeviceManagementApps.Read.All https://graph.microsoft.com/DeviceManagementScripts.Read.All https://graph.microsoft.com/DeviceManagementConfiguration.Read.All";
-
-        public static readonly string[,] Lists =
-        {
-            { "Apps", "https://graph.microsoft.com/beta/deviceAppManagement/mobileApps?$select=id,displayName" },
-            { "Platform scripts", "https://graph.microsoft.com/beta/deviceManagement/deviceManagementScripts?$select=id,displayName" },
-            { "Remediations", "https://graph.microsoft.com/beta/deviceManagement/deviceHealthScripts?$select=id,displayName" },
-        };
 
         public static string ClientId
         {
@@ -51,103 +43,13 @@ namespace PolicyVice
             return new Account(new GraphTokenEndpoint(), AccountStore.Default(), ClientId, tenant);
         }
 
-        // Names through the account of this run. Renews the token when needed.
+        // The names of apps, platform scripts and remediations from the lists of Intune, through the account of this run.
+        // Use GraphIntune.ReadNames to also look up the IDs the lists do not name.
         public static Dictionary<string, string> ReadNames(Account account, List<string> problems, WaitHandle cancel)
         {
-            return ReadNames(account.AccessToken(), problems, cancel);
-        }
-
-        static string Authority(string tenant)
-        {
-            return "https://login.microsoftonline.com/" + (Names.IsGuid(tenant) ? tenant.Trim('{', '}') : "organizations") + "/oauth2/v2.0/";
-        }
-
-        public static DeviceCode Start(string tenant, string clientId)
-        {
-            Dictionary<string, object> r = Post(Authority(tenant) + "devicecode", "client_id=" + Uri.EscapeDataString(clientId) + "&scope=" + Uri.EscapeDataString(Scopes + " offline_access"));
-            string err = Str(r, "error_description") ?? Str(r, "error");
-            if (err != null) throw new GraphException(err);
-            DeviceCode d = new DeviceCode();
-            d.Code = Str(r, "device_code");
-            d.UserCode = Str(r, "user_code");
-            d.VerificationUri = Str(r, "verification_uri") ?? "https://microsoft.com/devicelogin";
-            d.Message = Str(r, "message");
-            long? i = ImeJson.Long(ImeJson.Get(r, "interval"));
-            long? e = ImeJson.Long(ImeJson.Get(r, "expires_in"));
-            if (i.HasValue && i.Value > 0) d.Interval = (int)i.Value;
-            if (e.HasValue && e.Value > 0) d.ExpiresIn = (int)e.Value;
-            if (string.IsNullOrEmpty(d.Code) || string.IsNullOrEmpty(d.UserCode)) throw new GraphException("The sign-in service did not return a code.");
-            return d;
-        }
-
-        // Waits until the user has signed in, and returns the access token.
-        public static string Wait(string tenant, string clientId, DeviceCode d, WaitHandle cancel)
-        {
-            DateTime until = DateTime.UtcNow.AddSeconds(d.ExpiresIn);
-            int interval = d.Interval;
-            while (DateTime.UtcNow < until)
-            {
-                if (cancel.WaitOne(TimeSpan.FromSeconds(interval))) throw new OperationCanceledException();
-                Dictionary<string, object> r = Post(Authority(tenant) + "token",
-                    "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=" + Uri.EscapeDataString(clientId) + "&device_code=" + Uri.EscapeDataString(d.Code));
-                string token = Str(r, "access_token");
-                if (!string.IsNullOrEmpty(token)) return token;
-                string err = Str(r, "error");
-                if (err == "authorization_pending") continue;
-                if (err == "slow_down") { interval += 5; continue; }
-                if (err == "expired_token") throw new GraphException("The code expired. Start again.");
-                if (err == "authorization_declined" || err == "access_denied") throw new GraphException("The sign-in was declined.");
-                throw new GraphException(Str(r, "error_description") ?? err ?? "The sign-in failed.");
-            }
-            throw new GraphException("The code expired. Start again.");
-        }
-
-        // Names by ID from the Intune lists. A list that cannot be read is reported and the others are still read.
-        public static Dictionary<string, string> ReadNames(string token, List<string> problems, WaitHandle cancel)
-        {
-            Dictionary<string, string> names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < Lists.GetLength(0); i++)
-            {
-                string url = Lists[i, 1];
-                int pages = 0;
-                try
-                {
-                    while (!string.IsNullOrEmpty(url) && pages++ < 200)
-                    {
-                        if (cancel != null && cancel.WaitOne(0)) throw new OperationCanceledException();
-                        Dictionary<string, object> r = Get(url, token);
-                        string err = Error(r);
-                        if (err != null) throw new GraphException(err);
-                        List<object> value = ImeJson.Get(r, "value") as List<object>;
-                        if (value != null)
-                        {
-                            foreach (object o in value)
-                            {
-                                Dictionary<string, object> item = o as Dictionary<string, object>;
-                                string id = Str(item, "id"), name = Str(item, "displayName");
-                                if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(name)) names[id.Trim('{', '}')] = name;
-                            }
-                        }
-                        url = Str(r, "@odata.nextLink");
-                    }
-                }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex)
-                {
-                    if (problems != null) problems.Add(Lists[i, 0] + ": " + ex.Message.Trim());
-                }
-            }
-            return names;
-        }
-
-        internal static string Error(Dictionary<string, object> r)
-        {
-            Dictionary<string, object> e = ImeJson.Get(r, "error") as Dictionary<string, object>;
-            if (e == null) return null;
-            string code = Str(e, "code"), msg = Str(e, "message");
-            if (code == "Forbidden" || code == "Authorization_RequestDenied" || (msg != null && msg.IndexOf("not authorized", StringComparison.OrdinalIgnoreCase) >= 0))
-                return "access denied. The account or the app needs consent for " + Scopes.Replace("https://graph.microsoft.com/", "").Replace(" ", ", ") + ".";
-            return msg ?? code ?? "failed";
+            NameReadResult r = IntuneNameReader.Read(new GraphApi(account, cancel), null, null, DateTime.UtcNow, cancel);
+            if (problems != null) problems.AddRange(r.Problems);
+            return r.Names;
         }
 
         internal static string Str(Dictionary<string, object> d, string key)
@@ -159,9 +61,12 @@ namespace PolicyVice
 
         static HttpWebRequest Request(string url)
         {
+            // The sign-in token and the refresh token go only to Microsoft's own hosts.
+            if (!NetSafety.IsTokenUrl(url)) throw new GraphException("PolicyVice sends the sign-in only to Microsoft Graph and the Microsoft sign-in service.");
             // .NET Framework 4.5 does not offer TLS 1.2 by default.
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch (Exception) { }
             HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.AllowAutoRedirect = false;
             req.Timeout = 60000;
             req.ReadWriteTimeout = 60000;
             req.UserAgent = "PolicyVice/" + Program.Version;
@@ -174,6 +79,7 @@ namespace PolicyVice
             return req;
         }
 
+        // The sign-in service. Answers with the JSON body also for error responses, which carry the error code.
         internal static Dictionary<string, object> Post(string url, string form)
         {
             HttpWebRequest req = Request(url);
@@ -182,22 +88,29 @@ namespace PolicyVice
             byte[] body = Encoding.UTF8.GetBytes(form);
             req.ContentLength = body.Length;
             using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
-            return Send(req);
+            HttpWebResponse resp;
+            try { resp = (HttpWebResponse)req.GetResponse(); }
+            catch (WebException ex)
+            {
+                resp = ex.Response as HttpWebResponse;
+                if (resp == null) throw new GraphException("Could not reach " + req.RequestUri.Host + ".");
+            }
+            using (resp)
+            using (StreamReader r = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+            {
+                Dictionary<string, object> d = ParseObject(ReadLimited(r));
+                if (d == null) throw new GraphException("Unexpected answer from " + req.RequestUri.Host + " (HTTP " + (int)resp.StatusCode + ").");
+                return d;
+            }
         }
 
-        static Dictionary<string, object> Get(string url, string token)
+        // One call to Microsoft Graph with the status code, for GET and POST with a JSON body. A busy service (429, 503, 502, 504)
+        // is asked again after the time it names in Retry-After, or after a growing wait, with a little random time added.
+        // All the waiting of one call is at most Retry.BudgetSeconds; then the last answer is returned.
+        internal static GraphReply Call(string method, string url, string token, string jsonBody, WaitHandle cancel)
         {
-            HttpWebRequest req = Request(url);
-            req.Method = "GET";
-            req.Accept = "application/json";
-            req.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
-            return Send(req);
-        }
-
-        // One call to Microsoft Graph with the status code, for GET and POST with a JSON body. 429 and 503 are tried again
-        // up to three times after the time the service asks for.
-        internal static GraphReply Call(string method, string url, string token, string jsonBody)
-        {
+            DateTime started = DateTime.UtcNow;
+            Random rng = new Random();
             for (int attempt = 0; ; attempt++)
             {
                 HttpWebRequest req = Request(url);
@@ -216,47 +129,51 @@ namespace PolicyVice
                 catch (WebException ex)
                 {
                     resp = ex.Response as HttpWebResponse;
-                    if (resp == null) throw new GraphException("Could not reach " + req.RequestUri.Host + ": " + ex.Message);
+                    if (resp == null) throw new GraphException("Could not reach " + req.RequestUri.Host + ". Check the network and try again.");
                 }
                 using (resp)
                 {
                     int status = (int)resp.StatusCode;
-                    if ((status == 429 || status == 503) && attempt < 3)
+                    if (Retry.IsRetryable(status))
                     {
-                        int wait;
-                        if (!int.TryParse(resp.Headers["Retry-After"], out wait) || wait < 1) wait = 2 << attempt;
-                        Thread.Sleep(Math.Min(wait, 30) * 1000);
-                        continue;
+                        TimeSpan? wait = Retry.Delay(attempt, Retry.ParseRetryAfter(resp.Headers["Retry-After"], DateTime.UtcNow), DateTime.UtcNow - started, rng);
+                        if (wait.HasValue)
+                        {
+                            if (cancel != null) { if (cancel.WaitOne(wait.Value)) throw new OperationCanceledException(); }
+                            else Thread.Sleep(wait.Value);
+                            continue;
+                        }
                     }
                     using (StreamReader r = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                     {
                         GraphReply g = new GraphReply();
                         g.Status = status;
-                        g.Json = ImeJson.Parse(r.ReadToEnd()) as Dictionary<string, object>;
+                        g.Json = ParseObject(ReadLimited(r));
                         return g;
                     }
                 }
             }
         }
 
-        // Returns the JSON body also for error responses, which carry the error code.
-        static Dictionary<string, object> Send(HttpWebRequest req)
+        // An answer larger than 16 MB is not read.
+        static string ReadLimited(StreamReader r)
         {
-            HttpWebResponse resp;
-            try { resp = (HttpWebResponse)req.GetResponse(); }
-            catch (WebException ex)
+            StringBuilder b = new StringBuilder();
+            char[] buf = new char[8192];
+            int n;
+            while ((n = r.Read(buf, 0, buf.Length)) > 0)
             {
-                resp = ex.Response as HttpWebResponse;
-                if (resp == null) throw new GraphException("Could not reach " + req.RequestUri.Host + ": " + ex.Message);
+                b.Append(buf, 0, n);
+                if (b.Length > 16 * 1024 * 1024) throw new GraphException("The answer of the service was too large to read.");
             }
-            using (resp)
-            using (StreamReader r = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-            {
-                string text = r.ReadToEnd();
-                Dictionary<string, object> d = ImeJson.Parse(text) as Dictionary<string, object>;
-                if (d == null) throw new GraphException("Unexpected answer from " + req.RequestUri.Host + " (HTTP " + (int)resp.StatusCode + ").");
-                return d;
-            }
+            return b.ToString();
+        }
+
+        // A reply that is not a JSON object (an HTML error page, an empty body) gives null, never an exception.
+        static Dictionary<string, object> ParseObject(string text)
+        {
+            try { return ImeJson.Parse(text) as Dictionary<string, object>; }
+            catch (Exception) { return null; }
         }
     }
 }

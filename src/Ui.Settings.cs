@@ -497,6 +497,7 @@ namespace PolicyVice
             Toggle installUpdates = new Toggle();
             installUpdates.On = Updater.InstallOn;
             installUpdates.Changed += Safe.Wrap(delegate { Updater.InstallOn = installUpdates.On; });
+            FlatButton bNews = null;
             FlatButton bNow = SmallButton("Check now", delegate
             {
                 if (Updater.CheckBlocked != null) { checkRow.Desc = Updater.CheckBlocked; Relayout(); return; }
@@ -504,14 +505,20 @@ namespace PolicyVice
                 Relayout();
                 Updater.CheckAsync(delegate (UpdateInfo r)
                 {
-                    try { BeginInvoke((MethodInvoker)delegate { checkRow.Desc = UpdateText(r); Relayout(); }); }
+                    try { BeginInvoke((MethodInvoker)delegate { checkRow.Desc = UpdateText(r); if (bNews != null) { bNews.Text = r.Newer ? "Install" : "Release page"; bNews.Invalidate(); } Relayout(); }); }
                     catch (Exception) { }
                 });
             });
-            FlatButton bNews = SmallButton("Update", delegate
+            // Install when a newer version is known, else the release page.
+            bNews = SmallButton(Updater.Last != null && Updater.Last.Newer ? "Install" : "Release page", delegate
             {
                 UpdateInfo r = Updater.Last;
-                if (r == null || !r.Newer) { checkRow.Desc = "There is no newer version to show. Press Check now."; Relayout(); return; }
+                if (r == null || !r.Newer)
+                {
+                    try { System.Diagnostics.Process.Start(r != null && !string.IsNullOrEmpty(r.Url) ? r.Url : Updater.ReleasesUrl); }
+                    catch (Exception) { }
+                    return;
+                }
                 using (UpdateDialog d = new UpdateDialog(theme, r)) d.ShowDialog(this);
             });
             SettingRow check = new SettingRow(Glyphs3.Network, "Check for updates", Updater.PolicyBlocksCheck ? Updater.CheckBlocked : null, checkUpdates);
@@ -522,6 +529,26 @@ namespace PolicyVice
             if (Updater.PolicyBlocksInstall) installUpdates.Enabled = false;
             checkRow = new SettingRow(Glyphs.Info, "Version", "Version " + AppInfo.Version + ". " + LastCheckText(), new ButtonStrip(bNow, bNews));
             l.Add(Bind("version", checkRow));
+            // What's new: the built-in change log, newest first.
+            // The newest three versions, and a button for the rest.
+            List<ChangelogSection> sections = Changelog.Sections();
+            string news = Changelog.Text(sections, 3).Replace("\r\n", "\n").TrimEnd();
+            if (news.Length == 0) news = "The change log is not part of this build.";
+            SettingRow whats = null;
+            FlatButton bAll = null;
+            if (sections.Count > 3)
+                bAll = SmallButton("Show all", delegate
+                {
+                    bool all = whats.Desc != news;
+                    whats.Desc = all ? news : Changelog.Text(sections, int.MaxValue).Replace("\r\n", "\n").TrimEnd();
+                    bAll.Text = all ? "Show all" : "Show fewer";
+                    bAll.Invalidate();
+                    Relayout();
+                });
+            whats = new SettingRow(Glyphs2.Calendar, "What's new", news, bAll == null ? null : new ButtonStrip(bAll));
+            whats.MonoDesc = false;
+            whats.AccessoryTop = true;
+            l.Add(whats);
         }
 
         void BuildLogVice(List<Control> l)
@@ -599,10 +626,11 @@ namespace PolicyVice
         static string UpdateText(UpdateInfo r)
         {
             if (r.Error != null) return r.Error;
+            if (r.Publishing) return "PolicyVice " + r.Latest + " is being published. Try again in a few minutes.";
             if (r.Newer)
             {
                 string why = Updater.WhyNotInstall(r, Updater.IsInstalled(Program.Location));
-                return "PolicyVice " + r.Latest + " is available. Press Update." + (why == null ? " It can be installed from there." : " Install is not offered: " + why);
+                return "PolicyVice " + r.Latest + " is available. Press Install." + (why == null ? " It can be installed from there." : " Install is not offered: " + why);
             }
             return "PolicyVice is up to date. Checked " + Times.Local(r.CheckedUtc) + ".";
         }

@@ -14,7 +14,7 @@ namespace PolicyVice
         int TabProfiles { get { return TabAt(IdProfiles); } }
 
         readonly Table<IntuneProfile> profiles = new Table<IntuneProfile>();
-        readonly RichTextBox profileDetail = Detail();
+        readonly DetailView profileDetail = new DetailView();
         readonly TextBox profileSearch = new TextBox();
         readonly ComboBox profileKind = Combo("All kinds");
         readonly FlatButton bProfileProblems = new FlatButton("Problems only", null);
@@ -35,9 +35,6 @@ namespace PolicyVice
         readonly ManualResetEvent intuneCancel = new ManualResetEvent(false);
         // What changed since the last saved read, and the read it is compared with. Set by the reading thread.
         HistorySummary sinceLast;
-        Snapshot baseline;
-        DateTime baselineUtc;
-        bool baselineTried;
 
         // ---------- the profiles tab ----------
 
@@ -90,7 +87,7 @@ namespace PolicyVice
 
             profiles.Col("Name", 280, delegate (IntuneProfile p) { return p.Name; }).Fill = true;
             profiles.Col("Kind", 150, delegate (IntuneProfile p) { return p.Kind; });
-            profiles.Col("State", 100, delegate (IntuneProfile p) { return p.StateText; });
+            profiles.Col("State", 110, delegate (IntuneProfile p) { return p.StateText; }).Pill = delegate (IntuneProfile p) { return StateTone(p.State); };
             profiles.Col("Last report", 124, delegate (IntuneProfile p) { return ProfileView.LastReport(p); });
             profiles.Col("User", 120, delegate (IntuneProfile p) { return p.User; });
             profiles.Col("On device", 84, delegate (IntuneProfile p) { return p.MatchedSettings.ToString(Inv); });
@@ -175,48 +172,6 @@ namespace PolicyVice
             ShowProfile(profiles.Current);
         }
 
-        void ShowProfile(IntuneProfile p)
-        {
-            RichTextBox r = profileDetail;
-            Begin(r);
-            bProfileShow.Enabled = p != null && p.MatchedSettings > 0;
-            if (p == null)
-            {
-                r.SelectionColor = theme.Text3;
-                r.AppendText(snap != null && snap.IntuneProfiles.Count > 0
-                    ? "\nSelect a profile to see how it applies to this device."
-                    : "\nThese are the profiles Intune says apply to this device, with their state. PolicyVice matches the settings of each profile to the settings it reads here.");
-                End(r);
-                return;
-            }
-            r.AppendText("\n");
-            Heading(r, p.Name ?? "");
-            Line(r, p.StateText ?? "", StateColor(theme, p.State), p.Kind ?? "");
-            Field(r, "Last report", ProfileView.LastReport(p), false);
-            Field(r, "User", p.User, false);
-            Field(r, "ID", p.Id, true);
-            Section(r, "Settings on this device");
-            List<PolicySetting> mine = ProfileView.SettingsOf(snap, p.Id);
-            if (mine.Count == 0)
-            {
-                r.SelectionFont = Fonts.Ui;
-                r.SelectionColor = theme.Text2;
-                r.AppendText(p.Kind == ProfileKinds.Template
-                    ? "PolicyVice does not match template profiles to single settings, so none are listed. Intune shows their settings.\n"
-                    : "No setting that PolicyVice read on this device is set by this profile. It may set things PolicyVice does not read.\n");
-            }
-            else
-            {
-                foreach (PolicySetting s in mine)
-                {
-                    string value = null;
-                    foreach (ProfileRef pr in s.Profiles) if (string.Equals((pr.ProfileId ?? "").Trim('{', '}'), (p.Id ?? "").Trim('{', '}'), StringComparison.OrdinalIgnoreCase)) { value = pr.Value; break; }
-                    Line(r, s.Has(FindingKinds.SetTwice) ? "Twice" : "Set", s.Has(FindingKinds.SetTwice) ? theme.WarnFg : theme.Text3, s.DisplayName + (string.IsNullOrEmpty(value) ? "" : " = " + Txt.Short(value, 60)));
-                }
-            }
-            End(r);
-        }
-
         // Shows only the settings of one profile on the Settings tab.
         void ShowProfileSettings(IntuneProfile p)
         {
@@ -270,6 +225,7 @@ namespace PolicyVice
         void UpdateAccountButton()
         {
             if (Governance.SignInOff) { SetAccountButton(null, null); return; }
+            UpdateFacts();
             if (SignedIn) SetAccountButton(AccountName(), delegate { AccountMenu().Show(bAccount, new Point(bAccount.Width, bAccount.Height), ToolStripDropDownDirection.BelowLeft); });
             else SetAccountButton("Sign in", delegate { SignIn(); });
             Tip(bAccount, SignedIn ? "Your Intune sign-in: Stay signed in, read again, Sign out" : "Sign in to Intune (read-only) to see the profiles, the device and the names of apps and scripts");
@@ -314,6 +270,7 @@ namespace PolicyVice
             {
                 demoSignedIn = true;
                 Demo.AddIntune(snap);
+                DemoExtras.Apply(snap, true);
                 RefreshIntuneViews();
                 Status("Signed in (demo). The profiles and the device come from made-up data.");
                 return;
@@ -426,10 +383,12 @@ namespace PolicyVice
             string tenant = snap.Device.Get("Tenant ID");
             string intuneId = snap.Device.Get("Intune device ID");
             string entraId = snap.Device.Get("Device ID");
+            List<ImeItem> items = new List<ImeItem>(snap.Intune);
             ThreadPool.QueueUserWorkItem(delegate
             {
                 Dictionary<string, string> merged = null;
                 List<string> problems = new List<string>();
+                List<string> details = new List<string>();
                 IntuneResult res = null;
                 string error = null;
                 try
@@ -437,25 +396,32 @@ namespace PolicyVice
                     string t = Names.IsGuid(tenant) ? tenant : acc.TenantId;
                     if (names)
                     {
-                        Dictionary<string, string> found = Graph.ReadNames(acc, problems, intuneCancel);
-                        if (found.Count > 0)
-                        {
-                            merged = NameCache.Load(t);
-                            foreach (KeyValuePair<string, string> kv in found) merged[kv.Key] = kv.Value;
-                            NameCache.Save(t, merged);
-                        }
+                        // The lists first, then every ID they do not name one by one. An ID Intune says is gone is remembered as deleted.
+                        Dictionary<string, string> known = NameCache.Load(t);
+                        NameReadResult nr = IntuneNameReader.Read(new GraphApi(acc, intuneCancel), items, known, DateTime.UtcNow, intuneCancel);
+                        problems.AddRange(nr.Problems);
+                        details.AddRange(nr.Details);
+                        merged = new Dictionary<string, string>(known, StringComparer.OrdinalIgnoreCase);
+                        foreach (KeyValuePair<string, string> kv in nr.Names) merged[kv.Key] = kv.Value;
+                        if (nr.Names.Count > 0) NameCache.Save(t, merged);
                     }
-                    res = IntuneReader.Read(new GraphApi(acc), intuneId, entraId, intuneCancel);
+                    res = IntuneReader.Read(new GraphApi(acc, intuneCancel), intuneId, entraId, intuneCancel);
                     if (res.Device != null) IntuneCache.Save(NameCache.Folder, t, res);
+                    if (res.Details != null) details.AddRange(res.Details);
                 }
                 catch (OperationCanceledException) { return; }
-                catch (Exception ex) { error = ex.Message; }
-                try { BeginInvoke((MethodInvoker)delegate { IntuneDone(res, merged, problems, error); }); }
+                catch (Exception ex)
+                {
+                    GraphException ge = ex as GraphException;
+                    error = ex.Message;
+                    if (ge != null && ge.Technical != null) details.Add(ge.Technical);
+                }
+                try { BeginInvoke((MethodInvoker)delegate { IntuneDone(res, merged, problems, details, error); }); }
                 catch (Exception) { }
             });
         }
 
-        void IntuneDone(IntuneResult res, Dictionary<string, string> names, List<string> problems, string error)
+        void IntuneDone(IntuneResult res, Dictionary<string, string> names, List<string> problems, List<string> details, string error)
         {
             intuneBusy = false;
             busyBar.Running = busy || syncing;
@@ -470,8 +436,8 @@ namespace PolicyVice
                     if (names != null)
                     {
                         NameCache.Apply(snap.Intune, names);
-                        BindIntune();
-                        said = names.Count + " names saved. ";
+                        int n = NameCache.Count(names);
+                        said = n + (n == 1 ? " name saved. " : " names saved. ");
                     }
                     if (res != null)
                     {
@@ -482,11 +448,12 @@ namespace PolicyVice
                         }
                         else snap.IntuneProblems = res.Problems;
                         said += res.Device == null ? "" : res.Profiles.Count + (res.Profiles.Count == 1 ? " profile" : " profiles") + " read. ";
-                        problems.AddRange(res.Problems);
+                        foreach (string p in res.Problems) if (!problems.Contains(p)) problems.Add(p);
                     }
                     RefreshIntuneViews();
-                    if (error != null) Status("Intune could not be read: " + error);
-                    else Status((said + (problems.Count > 0 ? "Not read: " + string.Join("; ", problems.ToArray()) : "")).Trim());
+                    if (error != null) StatusProblem("Intune could not be read: " + error, string.Join("\r\n", details.ToArray()));
+                    else if (problems.Count > 0) StatusProblem((said + string.Join(" ", problems.ToArray())).Trim(), string.Join("\r\n", details.ToArray()));
+                    else Status(said.Trim());
                 }
             }
             catch (Exception ex) { Safe.Report(ex); }
@@ -494,14 +461,24 @@ namespace PolicyVice
         }
 
         // The window after the Intune data changed: the Device tab, the profiles, the Settings grid and the Overview.
+        // Names and profiles arrive after the first read, so every view that shows a name is made again, not only the grids:
+        // the apps and scripts, the profiles, the settings, the Changes, the details pane, the counts in the tabs, the header and the Overview.
         void RefreshIntuneViews()
         {
             UpdateAccountButton();
             if (snap == null) return;
             deviceView.SetItems(IntuneState.DeviceItems(snap), DeviceTitle(snap));
+            BindIntune();
             BindProfiles();
             BindSettings();
+            BindChanges();
             ShowSetting(settings.Current);
+            ShowIme(ime.Current);
+            ShowEvent(events.Current);
+            ShowChange(changes.Current);
+            UpdateFacts();
+            UpdateCrumb();
+            overviewSignature = "";
             RefreshOverview();
         }
 
@@ -523,24 +500,10 @@ namespace PolicyVice
             try
             {
                 History h = History.Default();
-                if (!baselineTried)
-                {
-                    baselineTried = true;
-                    HistoryEntry e;
-                    baseline = h.Newest(out e);
-                    if (e != null) baselineUtc = e.TakenUtc;
-                }
-                sinceLast = baseline != null ? History.Compare(baseline, baselineUtc, s) : new HistorySummary();
-                if (!fromWatch)
-                {
-                    HistoryEntry saved = h.SaveIfChanged(s, DateTime.UtcNow);
-                    // The first read ever becomes the baseline of this run, so a refresh says what changed since it.
-                    if (baseline == null && saved != null)
-                    {
-                        baseline = s;
-                        baselineUtc = saved.TakenUtc;
-                    }
-                }
+                // Since the last read of an earlier session, whatever was read in between.
+                sinceLast = h.SinceLast(s);
+                // Only complete reads are saved (SaveIfChanged checks), and a read from Watch is not.
+                if (!fromWatch) h.SaveIfChanged(s, DateTime.UtcNow);
             }
             catch (Exception) { sinceLast = null; }
         }

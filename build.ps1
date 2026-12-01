@@ -38,7 +38,7 @@ $cscArgs = @(
     '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/langversion:5',
     '/reference:System.dll', '/reference:System.Core.dll', '/reference:System.Xml.dll', '/reference:System.Runtime.Serialization.dll',
     '/reference:System.Management.dll', '/reference:System.Security.dll', '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll',
-    '/win32icon:PolicyVice.ico', '/resource:PolicyVice.ico,PolicyVice.ico', '/out:PolicyVice.exe'
+    '/win32icon:PolicyVice.ico', '/resource:PolicyVice.ico,PolicyVice.ico', '/resource:CHANGELOG.md,CHANGELOG.md', '/out:PolicyVice.exe'
 ) + $resources + $sources
 
 & $csc @cscArgs

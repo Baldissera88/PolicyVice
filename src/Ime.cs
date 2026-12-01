@@ -24,10 +24,19 @@ namespace PolicyVice
         [DataMember] public string RegistryPath;
         [DataMember] public string UserId;
         [DataMember] public string Assignment;
+        // Intune says this app, script or remediation does not exist any more (it was deleted after the device got it).
+        [DataMember] public bool Deleted;
 
+        // What every list, card, report and ticket shows for this item: the name, or "Deleted in Intune (5c2e9a71)" for a deleted one,
+        // or the ID when Intune has not been asked yet.
         public string DisplayName
         {
-            get { return string.IsNullOrEmpty(Name) ? Id : Name; }
+            get
+            {
+                if (!string.IsNullOrEmpty(Name)) return Deleted ? Name + " (deleted in Intune)" : Name;
+                if (Deleted) return "Deleted in Intune (" + IdKey.Short(Id) + ")";
+                return Id;
+            }
         }
     }
 
@@ -1281,7 +1290,7 @@ namespace PolicyVice
                 {
                     if (it == null || !string.IsNullOrEmpty(it.Name) || string.IsNullOrEmpty(it.Id)) continue;
                     string name;
-                    if (names.TryGetValue(it.Id.Trim('{', '}'), out name))
+                    if (names.TryGetValue(IdKey.Normalize(it.Id) ?? it.Id.Trim('{', '}'), out name))
                     {
                         it.Name = name;
                         n++;

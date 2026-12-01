@@ -326,6 +326,8 @@ namespace PolicyVice
         public bool Marked, Highlight;
         // Puts a wide control under the text instead of beside it when the row is too narrow for both.
         public bool WrapAccessory;
+        // Keeps the accessory at the top of a tall row, for a long text.
+        public bool AccessoryTop;
         public event EventHandler MoreToggled;
         bool expanded, linkHot;
         Rectangle link;
@@ -409,7 +411,7 @@ namespace PolicyVice
             base.OnLayout(levent);
             if (Accessory == null) return;
             if (Under(Width)) Accessory.Location = new Point(TextX(), Height - Dpi.S(14) - Accessory.Height);
-            else Accessory.Location = new Point(Width - Dpi.S(16) - Accessory.Width, (Height - Accessory.Height) / 2);
+            else Accessory.Location = new Point(Width - Dpi.S(16) - Accessory.Width, AccessoryTop ? Dpi.S(12) : (Height - Accessory.Height) / 2);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)

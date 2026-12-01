@@ -22,10 +22,16 @@ namespace PolicyVice
             ctx.SignInOff = Governance.SignInOff;
             OverviewData o = OverviewBuilder.From(ctx);
             // The page is only made again when it says something different, so it does not jump while the user scrolls.
-            string sig = OverviewBuilder.Signature(o);
+            OverviewExtra extra = new OverviewExtra();
+            extra.Snapshot = snap;
+            extra.Days = changeDays;
+            extra.Today = DateTime.Today;
+            int profiles = 0, problems = 0;
+            if (snap != null) { profiles = snap.IntuneProfiles.Count; foreach (IntuneProfile p in snap.IntuneProfiles) if (p.IsProblem) problems++; }
+            string sig = OverviewBuilder.Signature(o) + "|" + profiles + "," + problems + "," + (snap == null ? 0 : snap.Intune.Count + snap.Errors.Count) + "|" + (changeDays == null ? "-" : string.Join(",", Array.ConvertAll(changeDays, delegate (int d) { return d.ToString(Inv); }))) + "|" + (theme == null ? "" : theme.Name);
             if (sig == overviewSignature) return;
             overviewSignature = sig;
-            overview.Fill(o, OpenLink);
+            overview.Fill(o, extra, OpenLink);
         }
 
         // Follows a link of the Overview.
@@ -56,6 +62,8 @@ namespace PolicyVice
                 case "filter":
                     if (l.Arg == FindingKinds.Conflict || l.Arg == FindingKinds.Error || l.Arg == FindingKinds.Orphan || l.Arg == FindingKinds.Unmanaged || l.Arg == FindingKinds.SetTwice) QuickFilter(l.Arg, null, null);
                     break;
+                case "layer": QuickFilter(null, l.Arg, null); break;
+                case "source": QuickFilter(null, null, l.Arg); break;
                 case "history": ShowHistory(); break;
                 case "profile": ShowProfileById(l.Arg); break;
                 case "signin": SignIn(); break;
@@ -80,7 +88,7 @@ namespace PolicyVice
         {
             ContextMenuStrip m = Menus.New(theme);
             helpMenu = m;
-            Menus.Add(m, "Look up a setting…  (Ctrl+K)", delegate { OpenLookup(null); });
+            Menus.Add(m, "Look up a setting…", delegate { OpenLookup(null); });
             Menus.Separator(m);
             Menus.Add(m, "PolicyVice on GitHub", delegate { OpenUrl("https://github.com/" + Updater.Repo); });
             Menus.Separator(m);

@@ -20,7 +20,22 @@ namespace PolicyVice
 
     public sealed class GraphException : Exception
     {
+        // The HTTP status of the answer when there was one, and the technical text for a Details link. Not for the status bar.
+        public readonly int Status;
+        public readonly string Technical;
+
         public GraphException(string message) : base(message) { }
+
+        public GraphException(string message, int status, string technical) : base(message)
+        {
+            Status = status;
+            Technical = technical;
+        }
+
+        public bool Throttled
+        {
+            get { return Status == 429 || Status == 503; }
+        }
     }
 
     // The sign-in service (login.microsoftonline.com). Tests replace it, the app uses GraphTokenEndpoint in Graph.cs.
@@ -177,9 +192,8 @@ namespace PolicyVice
 
         public void Save(string tenant, string clientId, string upn, string refreshToken)
         {
-            Directory.CreateDirectory(folder);
             string text = "v1\n" + (clientId ?? "") + "\n" + (upn ?? "") + "\n" + refreshToken;
-            File.WriteAllBytes(PathFor(tenant), protector.Protect(Encoding.UTF8.GetBytes(text)));
+            SafeIo.WriteAtomic(PathFor(tenant), protector.Protect(Encoding.UTF8.GetBytes(text)));
         }
 
         // The saved sign-in, or null when there is none, it is for another app, or it cannot be decrypted
@@ -191,7 +205,7 @@ namespace PolicyVice
             {
                 string path = PathFor(tenant);
                 if (!File.Exists(path)) return null;
-                string[] l = Encoding.UTF8.GetString(protector.Unprotect(File.ReadAllBytes(path))).Split(new char[] { '\n' }, 4);
+                string[] l = Encoding.UTF8.GetString(protector.Unprotect(SafeIo.ReadLimited(path, SafeIo.MaxSmallFile))).Split(new char[] { '\n' }, 4);
                 if (l.Length < 4 || l[0] != "v1") return null;
                 if (!string.Equals(l[1], clientId, StringComparison.OrdinalIgnoreCase)) return null;
                 upn = l[2].Length == 0 ? null : l[2];

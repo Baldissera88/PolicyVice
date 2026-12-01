@@ -58,9 +58,13 @@ namespace PolicyVice
             return WebUtility.HtmlEncode(v ?? "");
         }
 
+        public const string Csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">";
+
         static void Head(StringBuilder b, string title)
         {
             b.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
+            // No script and nothing from the network can run in a report, whatever the data holds.
+            b.Append(Csp);
             b.Append("<title>").Append(H(title)).Append("</title><style>");
             b.Append(":root{--bg:#EEF1F6;--card:#fff;--alt:#F5F7FA;--line:#DCE1E8;--text:#111418;--t2:#454B54;--t3:#6E7580;--acc:#005FB8;--err:#C42B1C;--errbg:#FDE3E5;--warn:#9D5D00;--warnbg:#FFF1C7;--ok:#0F7B0F}");
             b.Append("@media(prefers-color-scheme:dark){:root{--bg:#191B20;--card:#24272D;--alt:#2C3037;--line:#363A42;--text:#F5F7FA;--t2:#D3D7DE;--t3:#A2A8B2;--acc:#60CDFF;--err:#FF99A4;--errbg:#47292B;--warn:#FCE100;--warnbg:#45391D;--ok:#6CCB5F}}");
@@ -219,7 +223,7 @@ namespace PolicyVice
 
         static string ImeName(ImeItem i)
         {
-            return string.IsNullOrEmpty(i.Name) ? i.Id : i.Name;
+            return i.DisplayName;
         }
 
         static void Card(StringBuilder b, int n, string label, string cls)
