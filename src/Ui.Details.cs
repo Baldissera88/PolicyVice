@@ -236,6 +236,38 @@ namespace PolicyVice
             return Math.Max(f.Height, TextRenderer.MeasureText(s, f, new Size(w, int.MaxValue), WrapFlags).Height);
         }
 
+        // Breaks lines of monospace text that are wider than the box, such as a long registry path, which word wrapping
+        // cannot break because it has no spaces. It breaks after a backslash, a space or a comma when it can.
+        static string WrapMono(string text, Font f, int width)
+        {
+            if (string.IsNullOrEmpty(text) || width <= 0) return text;
+            int ten = TextRenderer.MeasureText("MMMMMMMMMM", f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+            int max = Math.Max(16, width * 10 / Math.Max(1, ten) - 1);
+            StringBuilder b = new StringBuilder();
+            string[] lines = text.Replace("\r\n", "\n").Split('\n');
+            for (int n = 0; n < lines.Length; n++)
+            {
+                if (n > 0) b.Append("\r\n");
+                string line = lines[n];
+                while (line.Length > max)
+                {
+                    int cut = -1;
+                    for (int k = max; k > max / 2; k--)
+                    {
+                        char c = line[k - 1];
+                        if (c == '\\' || c == ' ' || c == ',' || c == '/' || c == '-') { cut = k; break; }
+                    }
+                    if (cut < 0) cut = max;
+                    b.Append(line.Substring(0, cut).TrimEnd()).Append("\r\n");
+                    // The continuation is indented by two spaces only, so each pass makes the line shorter.
+                    line = "  " + line.Substring(cut).TrimStart();
+                    if (line.Trim().Length == 0) { line = ""; break; }
+                }
+                b.Append(line);
+            }
+            return b.ToString();
+        }
+
         int PadX { get { return Dpi.S(16); } }
         int KvLabelW { get { return Dpi.S(96); } }
 
@@ -287,10 +319,11 @@ namespace PolicyVice
         void PaintAll(Graphics g)
         {
             ClampScroll();
-            GraphicsState st = g.Save();
-            g.TranslateTransform(0, -scrollY);
-            PaintItems(g);
-            g.Restore(st);
+            // The page is moved by shifting each item, not with a transform: Windows draws text with GDI
+            // (TextRenderer), which ignores a Graphics transform, so text and boxes would scroll apart.
+            foreach (Item i in items) i.Y -= scrollY;
+            try { PaintItems(g); }
+            finally { foreach (Item i in items) i.Y += scrollY; }
             Rectangle t = Thumb();
             if (!t.IsEmpty)
             {
@@ -328,7 +361,8 @@ namespace PolicyVice
                         h = Wrapped(i.B, Fonts.Ui, Math.Max(Dpi.S(60), cw - tw)) + Dpi.S(6);
                         break;
                     case Kind.Evidence:
-                        h = Dpi.S(10) + Fonts.Small.Height + Dpi.S(4) + Wrapped(i.B, Fonts.MonoSmall, cw - Dpi.S(24)) + Dpi.S(12) + Dpi.S(6);
+                        i.C = WrapMono(i.B, Fonts.MonoSmall, cw - Dpi.S(24));
+                        h = Dpi.S(10) + Fonts.Small.Height + Dpi.S(4) + Wrapped(i.C, Fonts.MonoSmall, cw - Dpi.S(24)) + Dpi.S(12) + Dpi.S(6);
                         break;
                     case Kind.Empty:
                         h = Wrapped(i.A, Fonts.Ui, cw) + Dpi.S(8);
@@ -351,6 +385,7 @@ namespace PolicyVice
             int cw = w - PadX * 2;
             foreach (Item i in items)
             {
+                if (i.Y + i.H < 0 || i.Y > canvas.Height) continue;
                 switch (i.Kind)
                 {
                     case Kind.Title: PaintTitle(g, i, cw); break;
@@ -415,7 +450,7 @@ namespace PolicyVice
             Shapes.Fill(g, rf, Dpi.S(8), T.IsDark ? T.Bg : T.CardAlt);
             Shapes.Stroke(g, rf, Dpi.S(8), T.Divider, 1f);
             Draw.Text(g, i.A, Fonts.SmallSemibold, new Rectangle(r.X + Dpi.S(12), r.Y + Dpi.S(8), r.Width - Dpi.S(24), Fonts.Small.Height + 2), T.Text3, Draw.Line);
-            Draw.Text(g, i.B, Fonts.MonoSmall, new Rectangle(r.X + Dpi.S(12), r.Y + Dpi.S(8) + Fonts.Small.Height + Dpi.S(4), r.Width - Dpi.S(24), r.Height), T.Text, WrapFlags);
+            Draw.Text(g, string.IsNullOrEmpty(i.C) ? i.B : i.C, Fonts.MonoSmall, new Rectangle(r.X + Dpi.S(12), r.Y + Dpi.S(8) + Fonts.Small.Height + Dpi.S(4), r.Width - Dpi.S(24), r.Height), T.Text, WrapFlags);
         }
     }
 }
