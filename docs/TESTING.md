@@ -1,6 +1,6 @@
 # Testing PolicyVice on a real device
 
-This checklist is for PolicyVice 2.1.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
+This checklist is for PolicyVice 2.1.1. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
 
 Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0.
 
@@ -177,7 +177,7 @@ Set each value under `HKLM\SOFTWARE\Policies\PolicyVice` (or import the files in
 
 - [ ] With PolicyVice 0.3.x open (also as administrator), install the new `PolicyVice.msi` by double-clicking and with `msiexec /i PolicyVice.msi /qn`. PolicyVice closes, the upgrade finishes without a restart, and **Apps** in Settings lists only the new version.
 - [ ] Your settings under `HKCU\Software\PolicyVice` and your saved names are still there.
-- [ ] A snapshot saved by 0.3.x opens in 2.1.0.
+- [ ] A snapshot saved by 0.3.x opens in 2.1.1.
 
 ## 17. Look and feel
 

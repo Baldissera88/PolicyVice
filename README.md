@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-ff4fa3">
+  <img alt="Version 2.1.1" src="https://img.shields.io/badge/version-2.1.1-ff4fa3">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -113,8 +113,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PolicyVice.msi /qn` |
-| Uninstall command | `msiexec /x {80A84CEF-8C02-4263-BF7B-9717809FBA1A} /qn` |
-| Detection | MSI product code `{80A84CEF-8C02-4263-BF7B-9717809FBA1A}` (version 2.1.0) |
+| Uninstall command | `msiexec /x {4351DE13-C804-4596-A31B-98E83945FB73} /qn` |
+| Detection | MSI product code `{4351DE13-C804-4596-A31B-98E83945FB73}` (version 2.1.1) |
 | Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (the same for every version) |
 | Install context | System |
 

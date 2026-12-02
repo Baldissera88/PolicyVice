@@ -1,5 +1,14 @@
 # Changelog
 
+## PolicyVice 2.1.1
+
+2 December 2026.
+
+This is the first published release since 0.3.2. It includes everything in 2.1.0 and 2.0.0 below, which were never released on their own.
+
+- Fixed: on Windows, the text in the details pane stayed in place while its boxes and bars scrolled, so they slid over each other and parts went blank. Everything in the pane now scrolls together.
+- Fixed: a long line in the Evidence box, such as a registry path, was cut off at the right. It now wraps after a `\`, a space, a comma or a `-`.
+
 ## PolicyVice 2.1.0
 
 1 December 2026.
