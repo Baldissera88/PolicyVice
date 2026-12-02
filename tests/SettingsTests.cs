@@ -61,7 +61,7 @@ namespace PolicyVice.Tests
             T.Check(s.Get("Theme") == null && s.Get("OpenOnOverview") == null, "the defaults apply again");
             T.Equal("30", s.Get("EventDays"), "other pages are left alone");
             T.Check(!SettingsCatalog.Find("clientid").Resettable, "the client ID has no default, so it is never reset");
-            T.Check(!SettingsCatalog.Resettable(SettingsCatalog.Names), "the sign-in page has nothing to reset");
+            T.Check(SettingsCatalog.Resettable(SettingsCatalog.Names) && SettingsCatalog.On(SettingsCatalog.Names).FindAll(delegate (SettingDef d) { return d.Resettable; }).Count == 1, "the sign-in page resets only the sign-in method");
             T.Check(SettingsCatalog.Resettable(SettingsCatalog.Updates), "the updates page can be reset");
         }
 

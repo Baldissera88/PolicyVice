@@ -40,6 +40,7 @@ namespace PolicyVice.Tests
             FeedbackTests.Run();
             SettingsTests.Run();
             GovernanceTests.Run();
+            BrowserSignInTests.Run();
             OverviewTests.Run();
             Phase2Tests.Run();
             Round3Tests.Run();

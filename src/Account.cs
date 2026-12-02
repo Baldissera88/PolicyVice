@@ -74,6 +74,7 @@ namespace PolicyVice
         public string Name;
         public string TenantId;
         public string ObjectId;
+        public string Nonce;
         public DateTime? ExpiresUtc;
 
         public static TokenClaims Parse(string jwt)
@@ -91,6 +92,7 @@ namespace PolicyVice
                 c.Name = Str(d, "name");
                 c.TenantId = Str(d, "tid");
                 c.ObjectId = Str(d, "oid");
+                c.Nonce = Str(d, "nonce");
                 long? exp = ImeJson.Long(ImeJson.Get(d, "exp"));
                 if (exp.HasValue) c.ExpiresUtc = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(exp.Value);
             }
@@ -149,15 +151,24 @@ namespace PolicyVice
         public static string Explain(string error, string description)
         {
             string d = description ?? "";
-            if (d.IndexOf("AADSTS65001", StringComparison.Ordinal) >= 0 || d.IndexOf("AADSTS65002", StringComparison.Ordinal) >= 0 || d.IndexOf("AADSTS90094", StringComparison.Ordinal) >= 0 || d.IndexOf("AADSTS700016", StringComparison.Ordinal) >= 0)
-                return "The tenant has not given this app permission to read Intune. A Global Administrator or Intune Administrator has to consent to " + string.Join(", ", Permissions) + ", or set your own app in Settings.";
-            if (d.IndexOf("AADSTS53003", StringComparison.Ordinal) >= 0 || d.IndexOf("AADSTS530003", StringComparison.Ordinal) >= 0)
+            if (Has(d, "AADSTS50011"))
+                return "The app has no redirect address http://localhost. Add it under Mobile and desktop applications in the app registration, or sign in with a code.";
+            if (Has(d, "AADSTS700016"))
+                return "The app (client ID) was not found in this tenant. Check the client ID in Settings, or ask an administrator.";
+            if (Has(d, "AADSTS65001") || Has(d, "AADSTS65002") || Has(d, "AADSTS90094"))
+                return "The tenant has not given this app permission to read Intune. Ask an administrator: a Global Administrator or Intune Administrator has to consent to " + string.Join(", ", Permissions) + ", or set your own app in Settings.";
+            if (Has(d, "AADSTS53003") || Has(d, "AADSTS530003"))
                 return "A Conditional Access policy blocked the sign-in from this device.";
-            if (d.IndexOf("AADSTS7000218", StringComparison.Ordinal) >= 0)
+            if (Has(d, "AADSTS7000218"))
                 return "The app needs public client flows turned on (Allow public client flows) for the device code sign-in.";
-            if (d.IndexOf("AADSTS50076", StringComparison.Ordinal) >= 0 || d.IndexOf("AADSTS50079", StringComparison.Ordinal) >= 0)
-                return "The sign-in needs multi-factor authentication. Sign in again and complete it.";
+            if (Has(d, "AADSTS50076") || Has(d, "AADSTS50079"))
+                return "The sign-in needs multi-factor authentication. Sign in again and finish it in the browser.";
             return null;
+        }
+
+        static bool Has(string text, string code)
+        {
+            return text.IndexOf(code, StringComparison.Ordinal) >= 0;
         }
     }
 
@@ -336,6 +347,60 @@ namespace PolicyVice
             throw new GraphException("The code expired. Start again.");
         }
 
+        // Opens the loopback listener and builds the address for the browser. The caller opens Url and then calls
+        // WaitBrowser. loginHint is a user name that is already known, or null. Throws SignInFallbackException when
+        // the listener cannot be opened.
+        public BrowserSession StartBrowser(string loginHint, bool selectAccount)
+        {
+            BrowserSession s = new BrowserSession();
+            try
+            {
+                s.Listener = new LoopbackListener("PolicyVice");
+            }
+            catch (Exception ex)
+            {
+                throw new SignInFallbackException("PolicyVice could not listen on this PC for the browser (" + ex.Message + ").");
+            }
+            s.RedirectUri = s.Listener.RedirectUri;
+            s.Verifier = Pkce.NewVerifier();
+            s.State = Pkce.Random(32);
+            string scopes = SignInConfig.Scopes;
+            s.Nonce = scopes.StartsWith("openid ", StringComparison.Ordinal) ? Pkce.Random(32) : null;
+            s.Url = BrowserAuth.AuthorizeUrl(Tenant, ClientId, s.RedirectUri, scopes, s.State, s.Nonce, Pkce.Challenge(s.Verifier), loginHint, selectAccount);
+            return s;
+        }
+
+        // Waits until the browser comes back, then trades the code for the tokens. The listener is closed on the way out.
+        // Throws OperationCanceledException on cancel and GraphException with plain words on any other end.
+        public void WaitBrowser(BrowserSession s, WaitHandle cancel, int timeoutSeconds)
+        {
+            BrowserReply r;
+            try { r = s.Listener.Wait(s.State, cancel, timeoutSeconds); }
+            catch (TimeoutException)
+            {
+                throw new GraphException("No answer came from the browser. If the page there shows AADSTS50011, the app needs the redirect address http://localhost; otherwise try again or sign in with a code.");
+            }
+            finally { s.Dispose(); }
+            if (r.Kind == BrowserReplyKind.StateMismatch) throw new GraphException("The answer did not belong to this sign-in. Start again.");
+            if (r.Kind == BrowserReplyKind.Error) throw new GraphException(BrowserAuth.ErrorText(r.Error, r.Description));
+            Redeem(r.Code, s);
+        }
+
+        // Trades the code for the tokens. The code and the verifier are not kept or written anywhere.
+        void Redeem(string code, BrowserSession s)
+        {
+            Dictionary<string, object> t = endpoint.Post(Authority + "token",
+                "grant_type=authorization_code&client_id=" + Uri.EscapeDataString(ClientId) + "&code=" + Uri.EscapeDataString(code) +
+                "&redirect_uri=" + Uri.EscapeDataString(s.RedirectUri) + "&code_verifier=" + Uri.EscapeDataString(s.Verifier) +
+                "&scope=" + Uri.EscapeDataString(SignInConfig.Scopes));
+            if (!Take(t, s.Nonce))
+            {
+                string err = Str(t, "error");
+                string desc = Str(t, "error_description");
+                throw new GraphException(SignInConfig.Explain(err, desc) ?? (err == "access_denied" ? "The sign-in was declined." : null) ?? BrowserAuth.ErrorText(err, desc));
+            }
+        }
+
         // Signs in without the person, from the saved refresh token. False when none is saved or it no longer works,
         // and then the saved file is removed so that it is not tried again.
         public bool TrySilent(string tenantId)
@@ -422,8 +487,19 @@ namespace PolicyVice
 
         bool Take(Dictionary<string, object> r)
         {
+            return Take(r, null);
+        }
+
+        // With a nonce, an id_token that carries another nonce is refused.
+        bool Take(Dictionary<string, object> r, string nonce)
+        {
             string token = Str(r, "access_token");
             if (string.IsNullOrEmpty(token)) return false;
+            if (nonce != null)
+            {
+                string n = TokenClaims.Parse(Str(r, "id_token")).Nonce;
+                if (n != null && n != nonce) throw new GraphException("The sign-in answer did not belong to this sign-in. Start again.");
+            }
             lock (sync)
             {
                 access = token;

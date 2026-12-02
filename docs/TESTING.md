@@ -1,8 +1,8 @@
 # Testing PolicyVice on a real device
 
-This checklist is for PolicyVice 2.1.1. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
+This checklist is for PolicyVice 2.2.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
 
-Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0.
+Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0. The browser sign-in checks at the end of part 10 are new in 2.2.0.
 
 ## Before you start
 
@@ -76,7 +76,7 @@ Compare with the app and script status in the Intune portal, or Company Portal o
 - [ ] App names are shown, not only IDs. They come from the IME logs, so new apps may still show only an ID.
 - [ ] Platform scripts and remediations are listed with the right result.
 - [ ] The **User** column shows user names, not GUIDs.
-- [ ] Press **Get names from Intune**, sign in with the code, and check that apps, scripts and remediations now show their Intune names. If a list cannot be read, the status bar says which and why.
+- [ ] Press **Get names from Intune**, sign in, and check that apps, scripts and remediations now show their Intune names. If a list cannot be read, the status bar says which and why.
 - [ ] Close and start PolicyVice again: the names are still there without signing in.
 
 ## 7. Watch, snapshots and compare
@@ -119,7 +119,7 @@ $p.ExitCode
 Start without a saved sign-in: delete `account-*.bin` and `IntuneProfiles-*.json` in `%LOCALAPPDATA%\PolicyVice` first.
 
 - [ ] The header button says **Sign in**. The Overview has a card that asks you to sign in, and the Intune profiles tab says so too.
-- [ ] Press **Sign in**. The page shows a code and the four permissions: `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementApps.Read.All` and `DeviceManagementScripts.Read.All`. Sign in with the code.
+- [ ] Press **Sign in**. The browser opens the Microsoft sign-in page, which asks for the four permissions: `DeviceManagementManagedDevices.Read.All`, `DeviceManagementConfiguration.Read.All`, `DeviceManagementApps.Read.All` and `DeviceManagementScripts.Read.All`. Sign in. The browser says "Signed in. You can close this tab and go back to PolicyVice." and PolicyVice comes to the front.
 - [ ] If the app needs consent, the dialog says so in words. An administrator can approve it once for the tenant.
 - [ ] After sign-in the button shows your name. The status bar says it is reading, then how many profiles it read. Nothing freezes while it reads.
 - [ ] The account menu has **Stay signed in**, **Get names and profiles now** and **Sign out**.
@@ -157,6 +157,23 @@ Compare with **Devices > (the device) > Device configuration** in the Intune adm
 - [ ] **Copy for ticket** on a setting (the button, or right-click) puts a short text on the clipboard. Paste it in a mail: it has no tenant ID or device ID, and is short enough to read.
 - [ ] **Export > Copy for ticket (this device)** has the device, the counts, the findings, the failed apps and scripts and the profiles with problems.
 
+### Browser sign-in (2.2.0)
+
+- [ ] On an Entra joined or hybrid joined PC with Microsoft Edge as the default browser, signed in to Windows with a work account: **Sign in** opens Edge and signs in with one click or none (single sign-on). The tab says "Signed in. You can close this tab and go back to PolicyVice." and the PolicyVice window comes to the front. No code is shown.
+- [ ] The sign-in window shows no code and no token anywhere. The address in the browser has `login_hint` with the user name when it is known, and no `prompt`.
+- [ ] With another default browser (Chrome or Firefox): the sign-in works, with the account picker or a password prompt when that browser has no single sign-on.
+- [ ] **Cancel** (the window's Close) while the browser waits: the window closes at once. Then try the sign-in again: it works, so the listener was released.
+- [ ] Press **Cancel** in the Microsoft page: the window says "The sign-in was cancelled in the browser." No account is signed in.
+- [ ] Do nothing for 3 minutes: the window says that no answer came from the browser, and the link **Sign in with a code instead** still works.
+- [ ] **Use another account** shows the account picker, also when the PC would sign in by itself. After it, the header shows the other account.
+- [ ] **Sign in with a code instead** shows a code as before and signs in. **Sign in with the browser instead** goes back.
+- [ ] Set the default browser to a program that cannot open links (or block `localhost` listening with a firewall rule for PolicyVice): the window switches to the code by itself and says why.
+- [ ] A **Client ID** of your own app registration that has no `http://localhost` redirect: the browser shows `AADSTS50011`, PolicyVice waits and then says what is missing. After the redirect address is added, the browser sign-in works.
+- [ ] A user without consent for the four permissions: the window says that an administrator has to consent. A Conditional Access block says so in words. A sign-in that needs multi-factor authentication can be finished in the browser.
+- [ ] **Settings > Names and sign-in > Sign in with** (Browser, A code) is remembered. Reset on that page puts it back to Browser.
+- [ ] A tenant that blocks the device code flow with Conditional Access: the browser sign-in works, and the code sign-in says it was blocked.
+- [ ] With **Stay signed in** on: close and start again. It signs in by itself with the saved sign-in, no browser opens.
+
 ## 14. Administrator policies
 
 Set each value under `HKLM\SOFTWARE\Policies\PolicyVice` (or import the files in `policy/`) and start PolicyVice again.
@@ -164,6 +181,7 @@ Set each value under `HKLM\SOFTWARE\Policies\PolicyVice` (or import the files in
 - [ ] `DisableSignIn` = 1: no account button, no Sign in on the Overview or the profiles tab, no Graph call, and the saved Intune data is not shown.
 - [ ] `StaySignedIn` = 0: Stay signed in is off and cannot be turned on. A saved sign-in file is removed at start.
 - [ ] `ClientId` = a GUID: the sign-in uses it, and Settings shows it as set by your organization.
+- [ ] `SignInMethod` = `Browser` or `DeviceCode`: the sign-in uses it, the window has no link to the other method, and Settings > Sign in with is set by your organization. A value such as `Smoke` is ignored and Settings says so.
 - [ ] `DisableHistory` = 1: nothing is saved in `History`, and the Overview has no Since last time card.
 - [ ] `DisableUpdateCheck` and `DisableUpdateInstall`: no check and no Update button, or no Install button.
 - [ ] **Settings > Names and sign-in > Set by your organization** lists every value that is set.

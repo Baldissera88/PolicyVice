@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 2.1.1" src="https://img.shields.io/badge/version-2.1.1-ff4fa3">
+  <img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-ff4fa3">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -113,8 +113,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PolicyVice.msi /qn` |
-| Uninstall command | `msiexec /x {4351DE13-C804-4596-A31B-98E83945FB73} /qn` |
-| Detection | MSI product code `{4351DE13-C804-4596-A31B-98E83945FB73}` (version 2.1.1) |
+| Uninstall command | `msiexec /x {0E19725B-EAF3-4FE0-9608-65969030E473} /qn` |
+| Detection | MSI product code `{0E19725B-EAF3-4FE0-9608-65969030E473}` (version 2.2.0) |
 | Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (the same for every version) |
 | Install context | System |
 
@@ -129,6 +129,7 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 | `DisableSignIn` | DWORD, `1` | No sign-in to Intune: no account button, no names, profiles or Intune device details from Graph, and saved Intune data is not shown |
 | `StaySignedIn` | DWORD, `0` | Keeping the sign-in on the PC is not allowed, and a saved sign-in is removed. Not set: the user chooses |
 | `ClientId` | String | The app (client) ID used for sign-in, for tenants with their own app registration. It wins over Settings |
+| `SignInMethod` | String, `Browser` or `DeviceCode` | How users sign in. It wins over Settings, and the sign-in window offers no switch to the other method. Not set: the user chooses, and the browser is the default |
 | `DisableHistory` | DWORD, `1` | Reads are not saved, and there is no Since last time |
 
 **Settings > Names and sign-in** shows each value that is set, as set by your organization.
@@ -192,7 +193,9 @@ The device cannot say which Intune profile set a setting, or what Intune thinks 
 - the settings of those profiles, so each can be matched to a setting on the device
 - the names of apps, platform scripts and remediations
 
-It uses a device code: PolicyVice shows a code, you open the page it names, and sign in there with your work account, with your own multi-factor prompt and Conditional Access. PolicyVice never sees your password.
+By default it signs in **through your browser**. PolicyVice opens the Microsoft sign-in page in your default browser, you sign in there, and the browser comes back to this PC on `http://localhost` with a one-time code, which PolicyVice trades for the sign-in (authorization code flow with PKCE). The listener is on this PC only, and it closes as soon as the answer comes, or after 3 minutes, or when you press Cancel. On a PC that is joined to Microsoft Entra ID (or hybrid joined), with Microsoft Edge, this is single sign-on: the browser uses the PC's own sign-in, so it is usually one click and no code. Your own multi-factor prompt and Conditional Access apply as always. PolicyVice never sees your password.
+
+**Use another account** in the sign-in window asks the browser to show the account picker. **Sign in with a code instead** is always in the window: PolicyVice shows a code, you open the page it names and enter it there (the device code flow). PolicyVice switches to the code by itself, and says so, when the browser cannot be started or the PC will not let it listen on `localhost`. Choose the default in **Settings > Names and sign-in > Sign in with**, or for everyone with the `SignInMethod` policy.
 
 The sign-in asks for four **delegated, read-only** permissions. Nothing is written to Intune.
 
@@ -205,7 +208,9 @@ The sign-in asks for four **delegated, read-only** permissions. Nothing is writt
 
 Delegated means PolicyVice can only read what the signed-in account may read. The account needs a role that can read Intune, such as Intune read-only operator, and the app needs consent for the four permissions, once for the tenant or for you. When consent is missing, the sign-in says so, and an administrator can approve it.
 
-PolicyVice uses the Microsoft Graph Command Line Tools app by default. A tenant with its own app registration can write its client ID in **Settings > Names and sign-in**, or set it for everyone with the `ClientId` policy. Tenants that block device code sign-in with Conditional Access need an exception, or the profiles stay unread.
+PolicyVice uses the Microsoft Graph Command Line Tools app by default. A tenant with its own app registration can write its client ID in **Settings > Names and sign-in**, or set it for everyone with the `ClientId` policy. Tenants that block device code sign-in with Conditional Access can use the browser sign-in, which is the default.
+
+**Your own app registration and the browser.** For the browser sign-in the app registration needs the redirect address `http://localhost` (no port) under **Authentication > Mobile and desktop applications**, and **Allow public client flows** turned on. Without it Entra ID answers `AADSTS50011` (redirect address mismatch) in the browser, and PolicyVice cannot see that page: it waits, then says so. Add the address, or sign in with a code. The Microsoft Graph Command Line Tools app already has it.
 
 **The account menu.** When you are signed in, the header button shows your name. It has **Stay signed in**, **Get names and profiles now** and **Sign out**.
 
@@ -421,7 +426,7 @@ Where each location comes from, and what is documented by Microsoft or only obse
 - Set twice is based on the profiles that Intune reports for this device. A setting that a profile sets through a value PolicyVice cannot compare is reported as set twice, without a statement on the values.
 - Owner rules are conservative. A value written by Edge, Chrome, Adobe or an installer still shows as Unmanaged, with a hint. See [docs/research/owners.md](docs/research/owners.md).
 - Without a sign-in, app names come from the IME logs, so apps that have not been processed since the logs rolled over show their ID, and scripts and remediations always do.
-- Sign-in uses the device code flow. Tenants that block it with Conditional Access need an exception, or the Intune parts stay empty.
+- Sign-in uses the browser by default. With your own app registration it needs the redirect address `http://localhost`. The code sign-in is the fallback, and tenants that block it with Conditional Access need the browser, or the Intune parts stay empty.
 - Watch only runs while PolicyVice is open.
 - The exe and MSI are unsigned. SmartScreen warns on downloaded copies, and AppLocker or WDAC need them signed with your own certificate.
 

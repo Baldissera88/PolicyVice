@@ -44,6 +44,7 @@ namespace PolicyVice
             switch (o.Page)
             {
                 case "about": page = new AboutDialog(theme); break;
+                case "signin": page = new SignInDialog(theme, null, null, true); break;
                 case "settings":
                     SettingsDialog.RememberPage = false;
                     page = new SettingsDialog(theme, null, o.Select);

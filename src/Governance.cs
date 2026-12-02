@@ -17,6 +17,7 @@ namespace PolicyVice
         public const string StaySignedIn = "StaySignedIn";
         public const string ClientId = "ClientId";
         public const string DisableHistory = "DisableHistory";
+        public const string SignInMethod = "SignInMethod";
 
         // Reads a policy value of this PC as the registry holds it, or null when it is not set. Replaced in the tests.
         public static Func<string, object> Read = ReadValue;
@@ -67,6 +68,30 @@ namespace PolicyVice
             }
         }
 
+        // Browser or DeviceCode when the policy SignInMethod says so, or null. It takes the place of the choice in Settings.
+        public static string PolicyMethod
+        {
+            get
+            {
+                object v;
+                try { v = Read(SignInMethod); }
+                catch (Exception) { return null; }
+                return SignInMethods.Normalize(v as string);
+            }
+        }
+
+        // True when SignInMethod is set to something other than Browser or DeviceCode, so it is ignored.
+        public static bool MethodInvalid
+        {
+            get
+            {
+                object v;
+                try { v = Read(SignInMethod); }
+                catch (Exception) { return false; }
+                return v != null && Convert.ToString(v, CultureInfo.InvariantCulture).Trim().Length > 0 && PolicyMethod == null;
+            }
+        }
+
         static readonly Regex Guid = new Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", RegexOptions.CultureInvariant);
 
         // The client ID the policy gives, or null when it is not set or is not an ID. Overrides Settings.
@@ -104,6 +129,8 @@ namespace PolicyVice
             if (StayForbidden) l.Add("The sign-in is not kept on this PC (" + StaySignedIn + " is 0).");
             if (PolicyClientId != null) l.Add("The sign-in uses the app (client) ID " + PolicyClientId + " (" + ClientId + ").");
             else if (ClientIdInvalid) l.Add(ClientId + " is set but is not an ID, so it is ignored.");
+            if (PolicyMethod != null) l.Add("The sign-in uses " + (PolicyMethod == SignInMethods.Browser ? "the browser" : "a code") + " (" + SignInMethod + ").");
+            else if (MethodInvalid) l.Add(SignInMethod + " is set but is not Browser or DeviceCode, so it is ignored.");
             if (HistoryOff) l.Add("History of reads is turned off (" + DisableHistory + ").");
             return l;
         }

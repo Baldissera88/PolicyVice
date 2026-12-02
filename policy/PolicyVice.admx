@@ -8,6 +8,7 @@
   <supportedOn>
     <definitions>
       <definition name="SUPPORTED_PolicyVice_2_0" displayName="$(string.SUPPORTED_PolicyVice_2_0)" />
+      <definition name="SUPPORTED_PolicyVice_2_2" displayName="$(string.SUPPORTED_PolicyVice_2_2)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -59,6 +60,24 @@
       <supportedOn ref="SUPPORTED_PolicyVice_2_0" />
       <elements>
         <text id="ClientId" valueName="ClientId" required="true" />
+      </elements>
+    </policy>
+    <policy name="SignInMethod" class="Machine" displayName="$(string.SignInMethod)" explainText="$(string.SignInMethod_Help)" key="Software\Policies\PolicyVice">
+      <parentCategory ref="PolicyVice" />
+      <supportedOn ref="SUPPORTED_PolicyVice_2_2" />
+      <elements>
+        <enum id="SignInMethod" valueName="SignInMethod" required="true">
+          <item displayName="$(string.SignInMethod_Browser)">
+            <value>
+              <string>Browser</string>
+            </value>
+          </item>
+          <item displayName="$(string.SignInMethod_DeviceCode)">
+            <value>
+              <string>DeviceCode</string>
+            </value>
+          </item>
+        </enum>
       </elements>
     </policy>
     <policy name="DisableHistory" class="Machine" displayName="$(string.DisableHistory)" explainText="$(string.DisableHistory_Help)" key="Software\Policies\PolicyVice" valueName="DisableHistory">

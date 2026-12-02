@@ -23,7 +23,7 @@ Under `%LOCALAPPDATA%\PolicyVice`: the names of Intune apps, scripts and remedia
 
 ## The sign-in
 
-**Sign in** (optional) uses the device code flow with the Microsoft Graph Command Line Tools app, or your own app registration (`ClientId`). It asks for four read-only permissions: `DeviceManagementApps.Read.All`, `DeviceManagementScripts.Read.All`, `DeviceManagementConfiguration.Read.All` and `DeviceManagementManagedDevices.Read.All`. It changes nothing in Intune.
+**Sign in** (optional) opens the Microsoft sign-in page in your browser (authorization code flow with PKCE, answered on `http://localhost` on this PC only; or a device code if you choose it) with the Microsoft Graph Command Line Tools app, or your own app registration (`ClientId`). It asks for four read-only permissions: `DeviceManagementApps.Read.All`, `DeviceManagementScripts.Read.All`, `DeviceManagementConfiguration.Read.All` and `DeviceManagementManagedDevices.Read.All`. It changes nothing in Intune.
 
 - The token goes only to `graph.microsoft.com` and `login.microsoftonline.com`, over HTTPS. No call that carries a token follows a redirect, and the next page of a list is followed only on `graph.microsoft.com`.
 - The token stays in memory. With **Stay signed in**, only the refresh token is saved, encrypted; **Sign out** removes it. An administrator can forbid it with the policy `StaySignedIn`, or turn the sign-in off with `DisableSignIn`.

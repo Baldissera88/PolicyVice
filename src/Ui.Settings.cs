@@ -428,6 +428,12 @@ namespace PolicyVice
             accountRow = new SettingRow(Glyphs3.Contact, "Account", AccountText(), new ButtonStrip(bOut));
             bOut.Enabled = Account.Current != null && Account.Current.SignedIn;
             l.Add(Bind("account", accountRow));
+            string policyMethod = Governance.PolicyMethod;
+            Segmented method = new Segmented("Browser", "A code");
+            method.Selected = SignInMethods.Resolve(policyMethod, Prefs.Get("SignInMethod", null)) == SignInMethods.DeviceCode ? 1 : 0;
+            method.Enabled = policyMethod == null;
+            method.Changed += Safe.Wrap(delegate { Prefs.Set("SignInMethod", method.Selected == 1 ? SignInMethods.DeviceCode : SignInMethods.Browser); });
+            l.Add(Bind("signinmethod", new SettingRow(Glyphs.Shield, "Sign in with", policyMethod != null ? "Set by your organization with the policy value SignInMethod. It takes the place of this choice." : null, method)));
             Toggle stay = new Toggle();
             Account cur = Account.Current;
             stay.On = cur != null && cur.StaySignedIn && !Governance.StayForbidden;

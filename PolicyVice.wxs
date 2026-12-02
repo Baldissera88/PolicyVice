@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="4351DE13-C804-4596-A31B-98E83945FB73"
+  <Product Id="0E19725B-EAF3-4FE0-9608-65969030E473"
            Name="PolicyVice"
            Language="1033"
            Codepage="1252"
-           Version="2.1.1"
+           Version="2.2.0"
            Manufacturer="Daniel L. Baldissera"
            UpgradeCode="3C84D289-D136-4103-B7CB-9E978F088172">
 
@@ -45,7 +45,7 @@
         <Directory Id="INSTALLDIR" Name="PolicyVice">
 
           <Component Id="PolicyViceExe" Guid="7E32574D-347F-41D9-A29E-453066F94B6E" Win64="yes">
-            <File Id="PolicyViceExe" Name="PolicyVice.exe" Source="PolicyVice.exe" KeyPath="yes" DefaultVersion="2.1.1.0">
+            <File Id="PolicyViceExe" Name="PolicyVice.exe" Source="PolicyVice.exe" KeyPath="yes" DefaultVersion="2.2.0.0">
               <Shortcut Id="StartMenuShortcut"
                         Directory="ProgramMenuFolder"
                         Name="PolicyVice"

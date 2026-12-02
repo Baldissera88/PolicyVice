@@ -276,15 +276,29 @@ namespace PolicyVice
                 return;
             }
             string tenant = snap.Device.Get("Tenant ID");
-            using (SignInDialog d = new SignInDialog(theme, tenant))
+            using (SignInDialog d = new SignInDialog(theme, tenant, LoginHint(tenant)))
             {
                 d.ShowDialog(this);
+                Front.Bring(this);
                 if (d.Account == null) return;
                 Account.Current = d.Account;
                 if (d.Stay) d.Account.SetStaySignedIn(true);
             }
             UpdateAccountButton();
             StartIntuneRead(true);
+        }
+
+        // A user name that is already known for the sign-in: the saved sign-in of this tenant, else the user who joined the device.
+        string LoginHint(string tenant)
+        {
+            try
+            {
+                string upn;
+                if (Names.IsGuid(tenant) && AccountStore.Default().Load(tenant, Graph.ClientId, out upn) != null && !string.IsNullOrEmpty(upn)) return upn;
+                string joined = snap == null ? null : snap.Device.Get("Join user");
+                return !string.IsNullOrEmpty(joined) && joined.IndexOf('@') > 0 ? joined : null;
+            }
+            catch (Exception) { return null; }
         }
 
         void SignOut()
