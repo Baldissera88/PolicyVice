@@ -93,9 +93,10 @@ namespace PolicyVice
         void ShowButtons(bool open, bool another, bool swap, string swapText)
         {
             bOpen.Visible = open;
-            // A policy that fixes the method takes away the switch. Use another account stays, it is the same method.
+            // The DeviceCode policy takes away the switch to the browser. With the Browser policy the code stays one click
+            // away, as in TrackVice, for a PC where the browser cannot sign in. Use another account is the same method.
             bAnother.Visible = another;
-            bSwitch.Visible = swap && forced == null;
+            bSwitch.Visible = swap && (forced == null || (forced == SignInMethods.Browser && browserMode));
             bSwitch.Text = swapText;
             bSwitch.AutoWidth();
             bSwitch.Width += Dpi.S(8);
@@ -171,7 +172,6 @@ namespace PolicyVice
                     if (s != null) s.Dispose();
                     Ui(g, delegate
                     {
-                        if (forced == SignInMethods.Browser) { Show(ex.Message); return; }
                         StartRun(false, false, ex.Message + " Signing in with a code instead.");
                     });
                 }

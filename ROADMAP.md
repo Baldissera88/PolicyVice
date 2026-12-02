@@ -36,6 +36,6 @@ From a setting in PolicyVice, find it in the Intune settings catalog: open the p
 
 PolicyVice already opens LogVice. The next step is that it sends the log, the time and the setting's ID, so one click goes from a setting or an error to the line behind it.
 
-## 7. Winget publisher name
+## 7. Winget
 
-Decide what the publisher shows as in winget. It is the author's name today. Change it before the first winget release if a different name is wanted, since the package ID is fixed once it is accepted.
+PolicyVice is not on winget yet. Publish it there once the publisher name (the author, or a company name for all the Vice apps) is decided, since the package ID is fixed once it is accepted. The script `winget/manifests.sh` writes the manifests for a release.

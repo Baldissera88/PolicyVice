@@ -85,12 +85,6 @@ Get the latest version from [Releases](../../releases). See the [code signing po
 | `PolicyVice.exe` | You want a portable tool on a USB stick, a share or a jump server. No install needed |
 | `SHA256SUMS.txt` | Checksums of the exe and MSI, to check a download |
 
-Or install it with winget, once the package is published there:
-
-```powershell
-winget install DanielBaldissera.PolicyVice
-```
-
 Every release is built by [GitHub Actions](../../actions/workflows/build.yml) from the source in this repository, not on a private PC. Check that a file you downloaded is exactly what GitHub built:
 
 ```powershell
@@ -113,8 +107,10 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PolicyVice.msi /qn` |
-| Uninstall command | `msiexec /x {0E19725B-EAF3-4FE0-9608-65969030E473} /qn` |
-| Detection | MSI product code `{0E19725B-EAF3-4FE0-9608-65969030E473}` (version 2.2.0) |
+| Uninstall command | `msiexec /x {0E19725B-EAF3-4FE0-9608-65969030E473}
+ /qn` |
+| Detection | MSI product code `{0E19725B-EAF3-4FE0-9608-65969030E473}
+` (version 2.2.0) |
 | Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (the same for every version) |
 | Install context | System |
 
@@ -129,7 +125,7 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 | `DisableSignIn` | DWORD, `1` | No sign-in to Intune: no account button, no names, profiles or Intune device details from Graph, and saved Intune data is not shown |
 | `StaySignedIn` | DWORD, `0` | Keeping the sign-in on the PC is not allowed, and a saved sign-in is removed. Not set: the user chooses |
 | `ClientId` | String | The app (client) ID used for sign-in, for tenants with their own app registration. It wins over Settings |
-| `SignInMethod` | String, `Browser` or `DeviceCode` | How users sign in. It wins over Settings, and the sign-in window offers no switch to the other method. Not set: the user chooses, and the browser is the default |
+| `SignInMethod` | String, `Browser` or `DeviceCode` | How users sign in. It wins over Settings. With `Browser`, the sign-in window still offers a code when the browser cannot sign in. With `DeviceCode`, it offers no browser. Not set: the user chooses, and the browser is the default |
 | `DisableHistory` | DWORD, `1` | Reads are not saved, and there is no Since last time |
 
 **Settings > Names and sign-in** shows each value that is set, as set by your organization.

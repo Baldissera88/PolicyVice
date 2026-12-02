@@ -40,7 +40,7 @@ If you disable or do not configure this policy, PolicyVice uses the ID in Settin
       <string id="SignInMethod">How users sign in to Microsoft Entra ID</string>
       <string id="SignInMethod_Help">PolicyVice can sign in through the browser or with a code. With the browser, PolicyVice opens the Microsoft sign-in page and the browser comes back to this PC on http://localhost. On a PC joined to Microsoft Entra ID, with Microsoft Edge, this is often single sign-on. With a code, the user types a code on a web page.
 
-If you enable this policy, choose Browser or Code. PolicyVice uses that method, and the sign-in window does not offer the other one. It overrides the choice in Settings.
+If you enable this policy, choose Browser or Code. PolicyVice uses that method, and it overrides the choice in Settings. With Browser, PolicyVice still changes to a code when the browser cannot be started or the user asks for it in the sign-in window. With Code, the sign-in window offers no browser.
 
 Choose Browser if your tenant blocks the device code flow with Conditional Access. If you use your own app registration (see Application (client) ID), add the redirect address http://localhost under Mobile and desktop applications for the browser.
 
