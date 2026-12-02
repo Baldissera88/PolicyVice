@@ -21,7 +21,7 @@ namespace PolicyVice
 
         readonly string tenant;
         readonly string loginHint;
-        // Browser or DeviceCode when the policy fixes the method, so the dialog does not offer the other one.
+        // Browser or DeviceCode when the policy fixes the method. DeviceCode takes away the browser; Browser keeps the code as a fallback.
         readonly string forced;
         readonly SettingRow codeRow;
         readonly SettingRow statusRow;
