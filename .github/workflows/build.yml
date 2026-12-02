@@ -120,6 +120,8 @@ jobs:
             echo "| Product code | \`${{ steps.info.outputs.code }}\` |"
             echo "| Install | \`msiexec /i PolicyVice.msi /qn\` |"
             echo "| Uninstall | \`msiexec /x ${{ steps.info.outputs.code }} /qn\` |"
+            echo
+            echo "[Code signing policy](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/CODE_SIGNING.md) · [Privacy policy](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/PRIVACY.md)"
           } > notes.md
           gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
 

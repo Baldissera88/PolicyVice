@@ -17,6 +17,8 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-6b4fbb"></a>
 </p>
 
+<p align="center"><a href="CODE_SIGNING.md">Code signing policy</a> · <a href="PRIVACY.md">Privacy policy</a> · <a href="SECURITY.md">Security</a></p>
+
 ![PolicyVice Overview: what changed since last time, Intune profiles with problems and what needs a look](docs/images/policyvice-overview.png)
 
 A setting on a Windows device is not what you expected, and the registry does not say who set it. PolicyVice reads MDM (Intune) policy, ADMX ingested through MDM, Group Policy and the policy registry, and puts them side by side with the MDM errors from the event log and the state of Intune apps and scripts. When you sign in with a work account, it also says **which Intune profile** set each setting, and which profiles have an error or a conflict.
@@ -75,7 +77,7 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
 
 ## Download
 
-Get the latest version from [Releases](../../releases). Pick the package that suits you:
+Get the latest version from [Releases](../../releases). See the [code signing policy](CODE_SIGNING.md) for how releases are built and signed. Pick the package that suits you:
 
 | Package | Use it when |
 |---|---|
@@ -470,7 +472,7 @@ PolicyVice is plain C# 5 and Windows Forms on .NET Framework 4.5, with no NuGet 
 | `res/PolicyCsp.tsv.gz` | The Policy CSP catalog, built by `tools/build_csp_catalog.py` (see [docs/research/catalog.md](docs/research/catalog.md)) |
 | `art/` | The icon, drawn in the same style as the LogVice icon |
 
-How to report a flaw privately, and what PolicyVice reads and saves, is in [SECURITY.md](SECURITY.md). Releases are described in [docs/RELEASE.md](docs/RELEASE.md), and checked by hand with [docs/TESTING.md](docs/TESTING.md). What may come next is in [ROADMAP.md](ROADMAP.md).
+How to report a flaw privately, and what PolicyVice reads and saves, is in [SECURITY.md](SECURITY.md). What PolicyVice sends over the network is in the [privacy policy](PRIVACY.md), and how releases are signed in the [code signing policy](CODE_SIGNING.md). Releases are described in [docs/RELEASE.md](docs/RELEASE.md), and checked by hand with [docs/TESTING.md](docs/TESTING.md). What may come next is in [ROADMAP.md](ROADMAP.md).
 
 ## License
 
