@@ -525,7 +525,7 @@ namespace PolicyVice
         List<PaletteEntry> PaletteEntries()
         {
             List<PaletteEntry> l = new List<PaletteEntry>();
-            bool live = snap != null && snapFile == null;
+            bool live = snap != null && snapFile == null && remote == null;
             // What needs a look: the first failing items, so the empty palette points at something.
             if (snap != null)
             {
@@ -578,7 +578,10 @@ namespace PolicyVice
             }
             // Actions.
             l.Add(Entry(PaletteGroups.Actions, "Read this device again", "Refresh", "F5", Glyphs.Refresh, "refresh reload read", delegate { Reload(false); }));
-            PaletteEntry sync = Entry(PaletteGroups.Actions, "Sync with Intune", "Start an MDM sync", null, Glyphs2.Sync, "mdm", delegate { Sync(); });
+            if (remote != null)
+                l.Add(Entry(PaletteGroups.Actions, "Back to this PC", "Disconnect from " + remote.Computer, null, Glyphs2.Back, "disconnect remote network local", delegate { BackToThisPc(); }));
+            l.Add(Entry(PaletteGroups.Actions, "Connect to a PC\u2026", "Read another Windows PC over the network, read-only", null, Glyphs3.Network, "remote network computer wmi admin over the network", delegate { OpenConnect(null, false); }));
+            PaletteEntry sync = Entry(PaletteGroups.Actions, "Sync with Intune", remote != null ? RemoteView.ReasonSync(remote.Computer) : "Start an MDM sync", null, Glyphs2.Sync, "mdm", delegate { Sync(); });
             sync.Enabled = live;
             l.Add(sync);
             if (!Governance.SignInOff)
@@ -594,7 +597,7 @@ namespace PolicyVice
             l.Add(Entry(PaletteGroups.Actions, "Export the device report", "One page, HTML and PDF", "Ctrl+E", Glyphs.Export, "report pdf html print customer", delegate { ExportDeviceReport(); }));
             l.Add(Entry(PaletteGroups.Actions, "Export an HTML report of all settings", null, null, Glyphs.Export, "report html", delegate { ExportHtml(); }));
             l.Add(Entry(PaletteGroups.Actions, "Save a snapshot", null, "Ctrl+S", Glyphs.Save, "snapshot save json", delegate { SaveSnapshot(); }));
-            PaletteEntry watch = Entry(PaletteGroups.Actions, watcher != null ? "Stop watching" : "Watch for policy changes", "Record every change to the policy keys", null, Glyphs.Watch, "watch changes", delegate { ToggleWatch(); });
+            PaletteEntry watch = Entry(PaletteGroups.Actions, watcher != null ? "Stop watching" : "Watch for policy changes", remote != null ? RemoteView.ReasonWatch(remote.Computer) : "Record every change to the policy keys", null, Glyphs.Watch, "watch changes", delegate { ToggleWatch(); });
             watch.Enabled = live;
             l.Add(watch);
             l.Add(Entry(PaletteGroups.Actions, "Open MDM events in LogVice", null, null, Glyphs.Log, "logvice events admin", delegate { OpenInLogVice(LogViceLink.MdmAdmin); }));
@@ -641,6 +644,7 @@ namespace PolicyVice
                 d.ShowDialog(this);
                 if (d.RestartRequested) { RestartElevated(); return; }
                 if (d.SignedOut) SignOut();
+                if (d.Forgot) ClearDeviceList();
                 if (d.DaysChanged && snapFile == null) Reload(false);
                 bNames.Visible = !Governance.SignInOff;
                 UpdateAccountButton();

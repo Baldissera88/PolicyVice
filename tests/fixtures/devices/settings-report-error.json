@@ -1,0 +1,9 @@
+{
+  "TotalRowCount": 3,
+  "Schema": [ {"Column":"SettingName"},{"Column":"SettingStatus"},{"Column":"ErrorCode"},{"Column":"SettingId"},{"Column":"SettingInstanceId"} ],
+  "Values": [
+    ["OneDrive > Silently sign in users to the OneDrive sync app", 5, "-2016345060", "onedrivengscv2~policy~onedrivengsc_silentaccountconfig", "i1"],
+    ["OneDrive > Prevent users from moving their Windows known folders to OneDrive", 2, "0", "onedrivengscv2~policy~onedrivengsc_kfmblockoptin", "i2"],
+    ["OneDrive > Block syncing accounts (Device)", 5, "0x87D1041C", "onedrivengscv2~policy~onedrivengsc_blocktenantlist", "i3"]
+  ]
+}

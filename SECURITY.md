@@ -17,13 +17,23 @@ Say what is affected, the version, and how to reproduce it. Leave out real tenan
 
 PolicyVice only reads. On the device it reads the registry (PolicyManager, Enrollments, the policy keys, the Intune Management Extension), Resultant Set of Policy through WMI, the MDM event log, the IME logs and the ingested ADMX files. It changes nothing on the device, apart from **Sync**, which asks Windows to sync with Intune, and its own settings in `HKCU\Software\PolicyVice`.
 
+## Reading another PC
+
+**Connect to a PC...** reads another Windows PC with the permissions of the account that runs PolicyVice, or of an account you type for that connection. It uses WMI (registry, Group Policy results and, for the Remote Registry service, service control), Remote Event Log Management and the `C$` share for the Intune logs, over the Windows remote administration protocols (DCOM, RPC, SMB). Nothing is installed on the other PC and nothing is written to it.
+
+- The one change is the **Remote Registry service**, and only when you answer yes to the offer. PolicyVice sets a disabled service to Manual, starts it, and puts both back when you disconnect or close. What it must restore is written to `RemoteRegistry-pending.txt` in `%LOCALAPPDATA%\PolicyVice` before the change, and the next start restores it first and removes the file.
+- Another account's password is held in memory for that connection, passed to Windows for it, and then cleared. It is never saved, logged, put in a snapshot or sent anywhere but the PC you name.
+- The name is checked before anything is sent: only a host name, a fully qualified name or an IP address is accepted.
+- Everything the other PC returns is data. A snapshot of it is marked as read over the network, with the name of the PC and how it was read.
+- A remote read never replaces what is saved for this PC.
+
 ## What it saves
 
-Under `%LOCALAPPDATA%\PolicyVice`: the names of Intune apps, scripts and remediations, the Intune profiles of the device, the history of reads (30 days, at most 200 files) and, only if you turn on **Stay signed in**, the sign-in, encrypted for your Windows user with DPAPI. Files are written whole or not at all. A file that cannot be read is kept aside as `<name>.broken-<time>` and PolicyVice starts without it. Snapshots and reports are saved only where you choose.
+Under `%LOCALAPPDATA%\PolicyVice`: the names of Intune apps, scripts and remediations, the Intune profiles of the device, the list of Intune devices of the tenant, the history of reads (30 days, at most 200 files) and, only if you turn on **Stay signed in**, the sign-in, encrypted for your Windows user with DPAPI. Files are written whole or not at all. A file that cannot be read is kept aside as `<name>.broken-<time>` and PolicyVice starts without it. Snapshots and reports are saved only where you choose.
 
 ## The sign-in
 
-**Sign in** (optional) opens the Microsoft sign-in page in your browser (authorization code flow with PKCE, answered on `http://localhost` on this PC only; or a device code if you choose it) with the Microsoft Graph Command Line Tools app, or your own app registration (`ClientId`). It asks for four read-only permissions: `DeviceManagementApps.Read.All`, `DeviceManagementScripts.Read.All`, `DeviceManagementConfiguration.Read.All` and `DeviceManagementManagedDevices.Read.All`. It changes nothing in Intune.
+**Sign in** (optional) opens the Microsoft sign-in page in your browser (authorization code flow with PKCE, answered on `http://localhost` on this PC only; or a device code if you choose it) with the Microsoft Graph Command Line Tools app, or your own app registration (`ClientId`). It asks for four read-only permissions: `DeviceManagementApps.Read.All`, `DeviceManagementScripts.Read.All`, `DeviceManagementConfiguration.Read.All` and `DeviceManagementManagedDevices.Read.All`. Only if you turn on **Groups of a device**, it also asks for `Device.Read.All` and `GroupMember.Read.All`. It changes nothing in Intune.
 
 - The token goes only to `graph.microsoft.com` and `login.microsoftonline.com`, over HTTPS. No call that carries a token follows a redirect, and the next page of a list is followed only on `graph.microsoft.com`.
 - The token stays in memory. With **Stay signed in**, only the refresh token is saved, encrypted; **Sign out** removes it. An administrator can forbid it with the policy `StaySignedIn`, or turn the sign-in off with `DisableSignIn`.

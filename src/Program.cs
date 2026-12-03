@@ -11,6 +11,8 @@ namespace PolicyVice
     public sealed class StartOptions
     {
         public string Shot, Page, Select, TabName;
+        // /computer <name>: the window connects to this PC at start.
+        public string Computer;
         public int Tab = -1;
         // --signedout: the demo starts without the Intune sign-in.
         public bool SignedOut;
@@ -20,7 +22,7 @@ namespace PolicyVice
     public static class Program
     {
         public const string Developer = AppInfo.Developer;
-        public const string BuildDate = "25 November 2026";
+        public const string BuildDate = "3 December 2026";
         public static readonly StartOptions Start = new StartOptions();
         // A theme given with --theme for this run only, or null.
         public static string ThemeOverride;
@@ -175,6 +177,18 @@ namespace PolicyVice
             // Names saved from Intune with "Get names from Intune" replace the log names, also for scripts and remediations.
             try { NameCache.Apply(s.Intune, NameCache.Load(s.Device.Get("Tenant ID"))); }
             catch (Exception) { }
+            s.SourceKind = SnapshotSources.KindLocal;
+            s.SourceText = SnapshotSources.ThisPc;
+            return s;
+        }
+
+        // Reads another PC over the network: the same Snapshot as CollectLive, with the source set. Blocks, so call it on a thread.
+        public static Snapshot CollectRemote(RemoteOptions o, System.Threading.CancellationToken cancel)
+        {
+            if (string.IsNullOrEmpty(o.Version)) o.Version = Version;
+            Snapshot s = RemoteCollector.Collect(o, cancel);
+            s.SourceKind = SnapshotSources.KindNetwork;
+            s.SourceText = SnapshotSources.OverNetwork(s.Computer);
             return s;
         }
 
@@ -228,6 +242,23 @@ namespace PolicyVice
                     else rest.Add(args[i]);
                 }
                 args = rest.ToArray();
+            }
+            // /computer <name> alone opens the window on that PC. With /snapshot, /report or /csv it stays on the command line.
+            {
+                string pc;
+                bool window;
+                ComputerArgs.Parse(args, out pc, out window);
+                if (window)
+                {
+                    Start.Computer = pc;
+                    List<string> keep = new List<string>();
+                    for (int i = 0; i < args.Length; i++)
+                    {
+                        if (string.Equals(args[i].TrimStart('/', '-'), "computer", StringComparison.OrdinalIgnoreCase)) { i++; continue; }
+                        keep.Add(args[i]);
+                    }
+                    args = keep.ToArray();
+                }
             }
             // A screenshot run saves nothing to the registry.
             if (Start.Shot != null) Prefs.ReadOnly = true;
@@ -315,6 +346,7 @@ namespace PolicyVice
             new string[] { "/csv <file.csv>", "Save all settings as CSV" },
             new string[] { "/diff <a.json> <b.json>", "Compare two snapshots. Add /out <file.html> for a report" },
             new string[] { "/explain <name>", "Look a setting up in the built-in catalog. Add /out <file.txt> to write it to a file" },
+            new string[] { "/computer <name>", "Read another Windows PC over the network, read-only. Alone it opens the window on that PC. With /snapshot, /report or /csv it saves a file and opens no window" },
             new string[] { "/days <n>", "Days of MDM events to read (default 7)" },
             new string[] { "/checkupdate", "Ask GitHub if there is a newer PolicyVice" },
             new string[] { "--demo", "Open the window with sample data" },
@@ -350,7 +382,7 @@ namespace PolicyVice
 
         public static int Run(string[] args)
         {
-            string snapshot = null, report = null, csv = null, out_ = null, explain = null;
+            string snapshot = null, report = null, csv = null, out_ = null, explain = null, computer = null;
             bool checkUpdate = false;
             List<string> diff = new List<string>();
             int days = 7;
@@ -366,6 +398,7 @@ namespace PolicyVice
                         case "csv": csv = Next(args, ref i); break;
                         case "out": out_ = Next(args, ref i); break;
                         case "explain": explain = Next(args, ref i); break;
+                        case "computer": computer = Next(args, ref i); break;
                         case "days": days = int.Parse(Next(args, ref i)); break;
                         case "checkupdate": checkUpdate = true; break;
                         case "diff": diff.Add(Next(args, ref i)); diff.Add(Next(args, ref i)); break;
@@ -392,14 +425,14 @@ namespace PolicyVice
                     Usage();
                     return 1;
                 }
-                Snapshot s = Program.CollectLive(days);
+                Snapshot s = computer != null ? ReadComputer(computer, days) : Program.CollectLive(days);
                 if (snapshot != null) s.Save(snapshot);
                 if (report != null) File.WriteAllText(report, Report.Html(s));
                 if (csv != null) Report.Csv(s, csv);
                 int conflicts = s.Count(FindingKinds.Conflict), errors = s.Count(FindingKinds.Error), orphans = s.Count(FindingKinds.Orphan), unmanaged = s.Count(FindingKinds.Unmanaged);
                 Console.WriteLine(s.Computer + ": " + s.CountLayer(Layers.Mdm) + " MDM settings, " + s.CountSource(Sources.GroupPolicy) + " Group Policy values, " +
                     conflicts + " conflicts, " + errors + " with errors, " + orphans + " orphans, " + unmanaged + " unmanaged");
-                if (!s.Elevated) Console.WriteLine("Not run as administrator: some keys and Resultant Set of Policy may be missing.");
+                if (computer == null && !s.Elevated) Console.WriteLine("Not run as administrator: some keys and Resultant Set of Policy may be missing.");
                 return conflicts + errors + orphans + unmanaged > 0 ? 2 : 0;
             }
             catch (Exception ex)
@@ -407,6 +440,26 @@ namespace PolicyVice
                 Console.Error.WriteLine("PolicyVice: " + ex.Message);
                 return 1;
             }
+        }
+
+        // /computer <name>: reads the PC with the account of the person who runs PolicyVice. Steps go to the console.
+        static Snapshot ReadComputer(string computer, int days)
+        {
+            RemoteTarget target;
+            RemoteIssue bad;
+            if (!RemoteTarget.TryParse(computer, out target, out bad)) throw new ArgumentException(bad.ToString());
+            RemoteOptions o = new RemoteOptions();
+            o.Computer = target.Host;
+            o.EventDays = days;
+            string last = null;
+            o.Progress = delegate (RemoteProgress p)
+            {
+                if (p.Step == last) return;
+                last = p.Step;
+                Console.WriteLine("  " + p.Step);
+            };
+            Console.WriteLine("Reading " + target.ShortName + " over the network (read-only)...");
+            return Program.CollectRemote(o, System.Threading.CancellationToken.None);
         }
 
         // The catalog lookup of /explain. It needs no administrator rights and does not read the device.

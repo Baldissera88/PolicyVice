@@ -1,0 +1,15 @@
+{
+  "id": "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+  "hardwareInformation": {
+    "operatingSystemEdition": "Enterprise",
+    "tpmVersion": "7.2.3.1",
+    "tpmSpecificationVersion": "2.0",
+    "tpmManufacturer": "IFX",
+    "systemManagementBIOSVersion": "1.14.0",
+    "ipAddressV4": "10.20.30.42",
+    "wifiMac": "AA:BB:CC:00:11:22",
+    "deviceGuardVirtualizationBasedSecurityState": "running",
+    "deviceGuardLocalSystemAuthorityCredentialGuardState": "notConfigured",
+    "serialNumber": "CB14-0042"
+  }
+}

@@ -122,6 +122,7 @@ namespace PolicyVice
             busyBar.Dock = DockStyle.Top;
             Controls.Add(busyBar);
             themed.Add(busyBar);
+            Controls.Add(remoteBar);
             Controls.Add(header);
             Controls.Add(statusBar);
             theme = Theme.Named(Program.ThemeOverride ?? Theme.SavedName());
@@ -133,7 +134,9 @@ namespace PolicyVice
             Shown += Safe.Wrap(delegate
             {
                 StartTiming.Mark("Window shown");
-                if (openFile != null) OpenSnapshot(openFile);
+                RestorePendingRemoteRegistry();
+                if (Program.Start.Computer != null) ConnectFromCommandLine(Program.Start.Computer);
+                else if (openFile != null) OpenSnapshot(openFile);
                 else Reload(false);
                 // A screenshot run makes no update check.
                 if (!demo && Program.Start.Shot == null) StartUpdateCheck();
@@ -217,6 +220,8 @@ namespace PolicyVice
             bCompare = Button("Compare", Glyphs.Compare, delegate { CompareMenu().Show(bCompare, new Point(0, bCompare.Height)); });
             bWatch = Button("Watch", Glyphs.Watch, delegate { ToggleWatch(); });
             bExport = Button("Export", Glyphs.Export, delegate { ExportMenu().Show(bExport, new Point(0, bExport.Height)); });
+            bConnect = Button("Connect", Glyphs3.Network, delegate { OpenConnect(null, false); });
+            Tip(bConnect, "Connect to a PC: read another Windows PC over the network (read-only)");
             bLogVice = Button("LogVice", Glyphs.Log, delegate { LogViceMenu().Show(bLogVice, new Point(0, bLogVice.Height)); });
             bTheme = Button("", Glyphs.Theme, delegate { CycleTheme(); });
             bSettings = Button("", Glyphs2.Settings, delegate { OpenSettings(); });
@@ -237,7 +242,7 @@ namespace PolicyVice
             Tip(bLogVice, "Open MDM and Intune logs in LogVice");
             Tip(bTheme, "Change the theme");
             Tip(bHelp, "Report a problem, suggest a feature, About PolicyVice (F1)");
-            foreach (FlatButton b in new FlatButton[] { bRefresh, bSync, bSnapshot, bCompare, bWatch, bExport, bLogVice, bTheme, bSettings, bHelp })
+            foreach (FlatButton b in new FlatButton[] { bRefresh, bSync, bSnapshot, bCompare, bWatch, bConnect, bExport, bLogVice, bTheme, bSettings, bHelp })
             {
                 b.Quiet = true;
                 b.Margin = new Padding(Dpi.S(2), 0, 0, 0);
@@ -257,6 +262,7 @@ namespace PolicyVice
             Tip(hsearch, "Search the device, jump to a page or run an action (Ctrl+K)");
             BuildHeaderFold();
 
+            BuildRemoteBar();
             banner.Dock = DockStyle.Top;
             banner.Height = Dpi.S(44);
             banner.Padding = new Padding(Dpi.S(20), Dpi.S(6), Dpi.S(20), Dpi.S(6));
@@ -640,6 +646,7 @@ namespace PolicyVice
             BuildProfiles();
             fl.Controls.Add(bProfileFilter);
             filters.Controls.Add(bTicket);
+            BuildDevices();
         }
 
         Control Split(Control grid, Control detail, Control top)
@@ -770,6 +777,11 @@ namespace PolicyVice
             }
             profileSearch.BackColor = t.Field;
             profileSearch.ForeColor = t.Text;
+            deviceSearch.BackColor = t.Field;
+            deviceSearch.ForeColor = t.Text;
+            deviceRead.BackColor = t.Bg;
+            deviceRead.ForeColor = t.Text3;
+            RemoteColors();
             profileRead.BackColor = t.Bg;
             profileRead.ForeColor = t.Text3;
             foreach (IThemed x in themed) x.ApplyTheme(t);
@@ -785,6 +797,7 @@ namespace PolicyVice
             ShowChange(changes.Current);
             ShowIme(ime.Current);
             ShowProfile(profiles.Current);
+            ShowDevice(devices.Current);
             Invalidate(true);
         }
 
@@ -848,6 +861,7 @@ namespace PolicyVice
                 Status("Still reading. Another read follows when this one is done…");
                 return;
             }
+            if (remote != null) { ReadRemoteAgain(false); return; }
             busy = true;
             bRefresh.Enabled = false;
             busyBar.Running = true;
@@ -936,6 +950,7 @@ namespace PolicyVice
             try
             {
                 Snapshot s = Snapshot.Load(path);
+                if (remote != null) { RemoteSession old = remote; remote = null; CloseRemote(old); }
                 if (watcher != null) ToggleWatch();
                 if (busy) pending = pendingWatch = false;
                 snapFile = path;
@@ -951,12 +966,10 @@ namespace PolicyVice
         void Bind(Snapshot s)
         {
             snap = s;
-            Text = "PolicyVice - " + s.Computer + (snapFile != null ? " (snapshot)" : demo ? " (demo)" : "");
+            Text = "PolicyVice - " + s.Computer + (snapFile != null ? " (snapshot)" : remote != null ? " (over the network)" : demo ? " (demo)" : "");
             // The message about administrator rights is shown for a live read only. The update message may take its place.
-            if (snapFile == null && !demo && !s.Elevated && Program.Start.Shot == null) Banner("PolicyVice is not running as administrator. Some keys and Resultant Set of Policy need administrator rights, so owners may show as Unknown.", false, "Restart as administrator");
+            if (snapFile == null && remote == null && !demo && !s.Elevated && Program.Start.Shot == null) Banner("PolicyVice is not running as administrator. Some keys and Resultant Set of Policy need administrator rights, so owners may show as Unknown.", false, "Restart as administrator");
             else if (bannerAction == "Restart as administrator") Banner(null, false, null);
-            bWatch.Enabled = snapFile == null;
-            bSync.Enabled = snapFile == null && !syncing;
             if (s.Device == null) s.Device = new DeviceInfo();
             if (s.Device.Items == null) s.Device.Items = new List<InfoItem>();
             if (s.Intune == null) s.Intune = new List<ImeItem>();
@@ -1003,11 +1016,12 @@ namespace PolicyVice
             Visited();
             if (Program.Start.Shot != null && !shotStarted) BeginInvoke((MethodInvoker)delegate { Shot(); });
             string rsop = s.RsopAvailable ? "Resultant Set of Policy read" : (s.RsopNote ?? "Resultant Set of Policy not read");
+            ApplyLocalOnly();
             statusRight.Text = "MDMWinsOverGP " + (s.MdmWinsOverGp ? "on" : "off") + "  ·  " + rsop + "  ·  PolicyVice " + Program.Version;
             if (s.Enrollments.Count == 0 && s.CountLayer(Layers.Mdm) == 0) Status("This device has no MDM enrollment and no MDM policy.");
             else Status(s.Settings.Count + " settings read" + (snapFile != null ? " from " + Path.GetFileName(snapFile) : "") + ".");
             // The demo shows what a throttled read looks like: one plain sentence and a Details link.
-            if (demo && demoSignedIn) StatusProblem(s.Settings.Count + " settings read. " + DemoExtras.ThrottleSentence, DemoExtras.ThrottleDetails);
+            if (demo && demoSignedIn && remote == null) StatusProblem(s.Settings.Count + " settings read. " + DemoExtras.ThrottleSentence, DemoExtras.ThrottleDetails);
         }
 
         void QuickFilter(string finding, string layer, string source)
@@ -1164,8 +1178,9 @@ namespace PolicyVice
             for (int i = 0; i < views.Count; i++) views[i].Visible = i == tabs.Selected;
             views[tabs.Selected].BringToFront();
             // The Overview has its own key figures, so the counts above the tabs are for the other pages.
-            chips.Visible = tabs.Selected != TabOverview;
+            chips.Visible = tabs.Selected != TabOverview && CurrentTab != IdDevices;
             if (tabs.Selected == TabOverview) RefreshOverview();
+            if (CurrentTab == IdDevices) EnsureDevices();
             Visited();
         }
 
@@ -1186,6 +1201,7 @@ namespace PolicyVice
 
         void ToggleWatch()
         {
+            if (remote != null) { Status(RemoteView.ReasonWatch(remote.Computer)); return; }
             if (watcher != null)
             {
                 watcher.Dispose();
@@ -1336,7 +1352,8 @@ namespace PolicyVice
                 string p = OpenDialog();
                 if (p != null) OpenSnapshot(p);
             });
-            if (snapFile != null || demo) Item(m, "Back to this device", delegate { demo = false; Reload(false); });
+            if (remote != null) Item(m, "Back to this PC (disconnect from " + remote.Computer + ")", delegate { BackToThisPc(); });
+            else if (snapFile != null || demo) Item(m, "Back to this device", delegate { demo = false; Reload(false); });
             return m;
         }
 
@@ -1437,6 +1454,7 @@ namespace PolicyVice
 
         void Sync()
         {
+            if (remote != null) { Status(RemoteView.ReasonSync(remote.Computer)); return; }
             if (syncing) { Status("A sync is already starting."); return; }
             if (snap == null || snapFile != null) { Status("Sync works on this device. Open Snapshot > Back to this device first."); return; }
             List<string> ids = new List<string>();
@@ -1510,6 +1528,7 @@ namespace PolicyVice
                 d.ShowDialog(this);
                 if (d.RestartRequested) { RestartElevated(); return; }
                 if (d.SignedOut) SignOut();
+                if (d.Forgot) ClearDeviceList();
                 if (d.DaysChanged && snapFile == null) Reload(false);
                 bNames.Visible = !Governance.SignInOff;
                 UpdateAccountButton();
@@ -1684,6 +1703,8 @@ namespace PolicyVice
             Prefs.Set("Maximized", WindowState == FormWindowState.Maximized ? "1" : "0");
             try { if (watcher != null) watcher.Dispose(); } catch (Exception) { }
             try { intuneCancel.Set(); } catch (Exception) { }
+            try { deviceCancel.Set(); deviceListCancel.Set(); } catch (Exception) { }
+            try { RestoreRemoteOnClose(); } catch (Exception) { }
             base.OnFormClosing(e);
         }
     }

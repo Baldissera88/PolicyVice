@@ -1,0 +1,13 @@
+{
+  "TotalRowCount": 4,
+  "Schema": [
+    {"Column":"IntuneDeviceId","PropertyType":"String"},{"Column":"PolicyBaseTypeName","PropertyType":"String"},{"Column":"PolicyId","PropertyType":"String"},{"Column":"PolicyStatus","PropertyType":"Int32"},{"Column":"UPN","PropertyType":"String"},{"Column":"UserId","PropertyType":"String"},{"Column":"PspdpuLastModifiedTimeUtc","PropertyType":"DateTime"},{"Column":"PolicyName","PropertyType":"String"},{"Column":"UnifiedPolicyType","PropertyType":"String"}
+  ],
+  "Values": [
+    ["7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11","DeviceManagementConfigurationPolicy","aaaaaaaa-1111-4222-8333-000000000001",2,"","00000000-0000-0000-0000-000000000000","2026-11-24T05:00:00","Windows - Defender baseline","SettingsCatalog"],
+    ["7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11","DeviceManagementConfigurationPolicy","aaaaaaaa-1111-4222-8333-000000000002",5,"anna@contoso.com","9a1b2c3d-4e5f-4071-8293-a4b5c6d7e8f9","2026-11-24T05:10:00","Windows - OneDrive settings","SettingsCatalog"],
+    ["7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11","Microsoft.Management.Services.Api.DeviceConfiguration","aaaaaaaa-1111-4222-8333-000000000003",6,"","00000000-0000-0000-0000-000000000000","2026-11-24T05:20:00","Windows - Device restrictions","Windows10GeneralConfiguration"],
+    ["7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11","DeviceConfigurationAdmxPolicy","aaaaaaaa-1111-4222-8333-000000000004",1,"","00000000-0000-0000-0000-000000000000","2026-11-24T05:30:00","Windows - Edge ADMX","Admx"]
+  ],
+  "SessionId": ""
+}

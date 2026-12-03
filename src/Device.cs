@@ -63,6 +63,12 @@ namespace PolicyVice
         JoinState Read();
     }
 
+    // A registry source that knows where its join state comes from. Without it, only the live registry uses the Windows join APIs.
+    public interface IHasJoinSource
+    {
+        IJoinSource JoinSource { get; }
+    }
+
     // Calls netapi32.dll. Every failure leaves the fields at -1 or null, so the registry is used instead.
     public sealed class LiveJoin : IJoinSource
     {
@@ -167,7 +173,8 @@ namespace PolicyVice
         // The join APIs are only called for the live registry, so tests and the demo never read the real device.
         public static DeviceInfo Collect(IRegSource reg)
         {
-            return Collect(reg, reg is LiveRegistry ? new LiveJoin() : null);
+            IHasJoinSource has = reg as IHasJoinSource;
+            return Collect(reg, has != null ? has.JoinSource : reg is LiveRegistry ? new LiveJoin() : null);
         }
 
         public static DeviceInfo Collect(IRegSource reg, IJoinSource join)

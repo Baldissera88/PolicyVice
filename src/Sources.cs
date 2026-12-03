@@ -92,8 +92,12 @@ namespace PolicyVice
         }
     }
 
-    public sealed class LiveRegistry : IRegSource, IDisposable
+    public sealed class LiveRegistry : IRegSource, IHasJoinSource, IDisposable
     {
+        // Set for a read over the network (Remote Registry service). Null reads this PC.
+        readonly string machine;
+        string userSid;
+        Exception connectError;
         readonly List<string> denied = new List<string>();
         readonly Dictionary<RegistryHive, RegistryKey> roots = new Dictionary<RegistryHive, RegistryKey>();
         readonly object gate = new object();
@@ -101,9 +105,55 @@ namespace PolicyVice
         RegistryKey lastKey;
         bool lastOwned;
 
+        public LiveRegistry() { }
+
+        // Reads another PC through the Remote Registry service. HKCU on that PC is the key of the account that connects, so HKCU paths
+        // are read from HKU\<userSid> instead (the signed-in user of that PC), or not at all when userSid is empty.
+        public LiveRegistry(string machine, string userSid)
+        {
+            this.machine = machine;
+            this.userSid = userSid;
+        }
+
         public List<string> Denied
         {
             get { return denied; }
+        }
+
+        public bool IsRemote
+        {
+            get { return machine != null; }
+        }
+
+        public string UserSid
+        {
+            get { return userSid; }
+            set { userSid = value; }
+        }
+
+        // The error that stopped the connection to the other PC, or null.
+        public Exception ConnectError
+        {
+            get { return connectError; }
+        }
+
+        // Set for a remote PC: where the join state comes from. Null reads it from the registry only.
+        public IJoinSource RemoteJoin;
+
+        public IJoinSource JoinSource
+        {
+            get { return machine == null ? (IJoinSource)new LiveJoin() : RemoteJoin; }
+        }
+
+        // Opens the HKLM root and returns the error, or null when the other PC answered.
+        public Exception Probe()
+        {
+            lock (gate)
+            {
+                try { Root(RegistryHive.LocalMachine); }
+                catch (Exception) { }
+                return connectError;
+            }
         }
 
         RegistryKey Root(RegistryHive h)
@@ -111,7 +161,17 @@ namespace PolicyVice
             RegistryKey k;
             if (!roots.TryGetValue(h, out k))
             {
-                k = RegistryKey.OpenBaseKey(h, RegistryView.Registry64);
+                if (machine == null) k = RegistryKey.OpenBaseKey(h, RegistryView.Registry64);
+                else
+                {
+                    if (connectError != null) throw connectError;
+                    try { k = RegistryKey.OpenRemoteBaseKey(h, machine, RegistryView.Registry64); }
+                    catch (Exception ex)
+                    {
+                        connectError = ex;
+                        throw;
+                    }
+                }
                 roots[h] = k;
             }
             return k;
@@ -136,6 +196,12 @@ namespace PolicyVice
                 case "HKCU": h = RegistryHive.CurrentUser; break;
                 case "HKU": h = RegistryHive.Users; break;
                 default: return null;
+            }
+            if (machine != null && h == RegistryHive.CurrentUser)
+            {
+                if (string.IsNullOrEmpty(userSid)) return null;
+                h = RegistryHive.Users;
+                sub = sub.Length == 0 ? userSid : userSid + "\\" + sub;
             }
             try
             {
@@ -265,10 +331,26 @@ namespace PolicyVice
         public TimeSpan QueryTimeout = TimeSpan.FromSeconds(20);
         public TimeSpan TotalTimeout = TimeSpan.FromSeconds(45);
         bool stuck;
+        // Set for a read over the network: the PC, and a factory for the WMI connection options (credentials, timeout).
+        readonly string machine;
+        readonly Func<System.Management.ConnectionOptions> connection;
+
+        public LiveRsop() { }
+
+        public LiveRsop(string machine, Func<System.Management.ConnectionOptions> connection)
+        {
+            this.machine = machine;
+            this.connection = connection;
+        }
+
+        string Server
+        {
+            get { return machine == null ? @"\\." : @"\\" + machine; }
+        }
 
         public List<RsopValue> ComputerValues(out string note)
         {
-            return Read(@"\\.\root\RSOP\Computer", false, out note);
+            return Read(Server + @"\root\RSOP\Computer", false, out note);
         }
 
         public List<RsopValue> UserValues(string sid, out string note)
@@ -278,7 +360,7 @@ namespace PolicyVice
                 note = "The user SID is not known.";
                 return new List<RsopValue>();
             }
-            return Read(@"\\.\root\RSOP\User\" + UserNamespace(sid), true, out note);
+            return Read(Server + @"\root\RSOP\User\" + UserNamespace(sid), true, out note);
         }
 
         public static string UserNamespace(string sid)
@@ -306,7 +388,7 @@ namespace PolicyVice
             }
             if (error != null)
             {
-                note = Explain(error, ns, user);
+                note = machine == null ? Explain(error, ns, user) : ExplainRemote(error, ns, user);
                 return new List<RsopValue>();
             }
             note = inner;
@@ -336,6 +418,20 @@ namespace PolicyVice
             return "Resultant Set of Policy could not be read: " + ex.Message.Trim();
         }
 
+        string ExplainRemote(Exception ex, string ns, bool user)
+        {
+            System.Management.ManagementException me = ex as System.Management.ManagementException;
+            if (me != null && me.ErrorCode == System.Management.ManagementStatus.InvalidNamespace)
+            {
+                int i = ns.IndexOf(@"\root\", 2, StringComparison.OrdinalIgnoreCase);
+                string tail = i < 0 ? ns : ns.Substring(i + 1);
+                return user
+                    ? "There is no user Resultant Set of Policy for this user on " + machine + " (" + tail + " does not exist). Group Policy has not run for this user on that PC."
+                    : "There is no Resultant Set of Policy on " + machine + " (" + tail + " does not exist).";
+            }
+            return RemoteErrors.Explain(ex, "Group Policy", machine).ToString();
+        }
+
         static System.Management.EnumerationOptions Options(TimeSpan timeout)
         {
             System.Management.EnumerationOptions o = new System.Management.EnumerationOptions();
@@ -346,13 +442,13 @@ namespace PolicyVice
             return o;
         }
 
-        static List<RsopValue> Query(string ns, TimeSpan timeout, out string note)
+        List<RsopValue> Query(string ns, TimeSpan timeout, out string note)
         {
             note = null;
             List<RsopValue> list = new List<RsopValue>();
             Dictionary<string, string> byId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, string> byGuid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            System.Management.ConnectionOptions co = new System.Management.ConnectionOptions();
+            System.Management.ConnectionOptions co = connection != null ? connection() : new System.Management.ConnectionOptions();
             co.Timeout = timeout;
             co.Impersonation = System.Management.ImpersonationLevel.Impersonate;
             System.Management.ManagementScope scope = new System.Management.ManagementScope(ns, co);
@@ -446,6 +542,17 @@ namespace PolicyVice
     {
         public int MaxEvents = 5000;
         string note;
+        // Set for a read over the network (Remote Event Log Management). Null reads this PC.
+        readonly string machine;
+        readonly RemoteCredentials credentials;
+
+        public LiveEvents() { }
+
+        public LiveEvents(string machine, RemoteCredentials credentials)
+        {
+            this.machine = machine;
+            this.credentials = credentials;
+        }
 
         public string Note
         {
@@ -464,9 +571,17 @@ namespace PolicyVice
             System.Globalization.CultureInfo keep = System.Threading.Thread.CurrentThread.CurrentCulture;
             try { System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture(CultureInfo.CurrentUICulture.Name); }
             catch (Exception) { }
+            System.Diagnostics.Eventing.Reader.EventLogSession session = null;
             try
             {
                 System.Diagnostics.Eventing.Reader.EventLogQuery q = new System.Diagnostics.Eventing.Reader.EventLogQuery(channel, System.Diagnostics.Eventing.Reader.PathType.LogName, xpath);
+                if (machine != null)
+                {
+                    session = credentials == null || string.IsNullOrEmpty(credentials.UserName)
+                        ? new System.Diagnostics.Eventing.Reader.EventLogSession(machine)
+                        : new System.Diagnostics.Eventing.Reader.EventLogSession(machine, credentials.Domain, credentials.UserName, credentials.Password, System.Diagnostics.Eventing.Reader.SessionAuthentication.Default);
+                    q.Session = session;
+                }
                 q.ReverseDirection = true;
                 using (System.Diagnostics.Eventing.Reader.EventLogReader r = new System.Diagnostics.Eventing.Reader.EventLogReader(q))
                 {
@@ -493,10 +608,14 @@ namespace PolicyVice
                     }
                 }
             }
-            catch (System.Diagnostics.Eventing.Reader.EventLogNotFoundException) { note = "The event log " + channel + " does not exist on this device."; }
-            catch (UnauthorizedAccessException) { note = "The event log " + channel + " could not be opened: access denied."; }
-            catch (Exception ex) { note = "The event log " + channel + " could not be read: " + ex.Message.Trim(); }
-            finally { System.Threading.Thread.CurrentThread.CurrentCulture = keep; }
+            catch (System.Diagnostics.Eventing.Reader.EventLogNotFoundException) { note = "The event log " + channel + " does not exist on " + (machine ?? "this device") + "."; }
+            catch (UnauthorizedAccessException ex) { note = machine != null ? RemoteErrors.Explain(ex, "Events", machine).ToString() : "The event log " + channel + " could not be opened: access denied."; }
+            catch (Exception ex) { note = machine != null ? RemoteErrors.Explain(ex, "Events", machine).ToString() : "The event log " + channel + " could not be read: " + ex.Message.Trim(); }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = keep;
+                if (session != null) session.Dispose();
+            }
             return list;
         }
 

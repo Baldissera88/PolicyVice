@@ -1,0 +1,5 @@
+{
+  "TotalRowCount": 1,
+  "Schema": [ {"Column":"SettingName"},{"Column":"SettingStatus"},{"Column":"ErrorCode"},{"Column":"SettingId"},{"Column":"SettingInstanceId"} ],
+  "Values": [ ["Device restrictions > Allow camera (Device)", 6, "0", "camera", "i9"] ]
+}

@@ -1,0 +1,8 @@
+{
+  "value": [
+    { "@odata.type": "#microsoft.graph.group", "id": "99999999-1111-4222-8333-000000000001", "displayName": "All Autopilot devices", "groupTypes": ["DynamicMembership"] },
+    { "@odata.type": "#microsoft.graph.group", "id": "99999999-1111-4222-8333-000000000002", "displayName": "Pilot ring", "groupTypes": [] },
+    { "@odata.type": "#microsoft.graph.administrativeUnit", "id": "99999999-1111-4222-8333-000000000003", "displayName": "Copenhagen" },
+    { "@odata.type": "#microsoft.graph.group", "id": "99999999-1111-4222-8333-000000000004", "displayName": null }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "@odata.context": "x",
+  "id": "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+  "managedDeviceIdentifier": "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11",
+  "userId": "9a1b2c3d-4e5f-4071-8293-a4b5c6d7e8f9",
+  "mobileAppList": [
+    { "applicationId": "eeeeeeee-1111-4222-8333-000000000001", "displayName": "7-Zip", "mobileAppIntent": "requiredInstall", "displayVersion": "24.09", "installState": "installed", "supportedDeviceTypes": [] },
+    { "applicationId": "eeeeeeee-1111-4222-8333-000000000002", "displayName": "Contoso VPN Client", "mobileAppIntent": "requiredInstall", "displayVersion": "5.1.2", "installState": "failed", "supportedDeviceTypes": [] },
+    { "applicationId": "eeeeeeee-1111-4222-8333-000000000003", "displayName": "Company Portal", "mobileAppIntent": "availableInstall", "displayVersion": "11.2", "installState": "notInstalled" },
+    { "applicationId": "eeeeeeee-1111-4222-8333-000000000004", "displayName": "Contoso Reader", "mobileAppIntent": "requiredInstall", "displayVersion": "2.0", "installState": "pendingInstall" },
+    { "applicationId": "eeeeeeee-1111-4222-8333-000000000005", "displayName": "Old tool", "mobileAppIntent": "uninstall", "displayVersion": "1.0", "installState": "uninstallFailed" }
+  ]
+}

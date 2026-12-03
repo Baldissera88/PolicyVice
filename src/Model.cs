@@ -270,6 +270,12 @@ namespace PolicyVice
         // When the Intune data was read, UTC. Older than TakenUtc when it comes from the saved copy.
         [DataMember] public DateTime IntuneReadUtc;
         [DataMember] public List<string> IntuneProblems = new List<string>();
+        // Where this snapshot came from: SnapshotSources.KindLocal, KindGraph or KindNetwork, and the text to show ("This PC",
+        // "CONTOSO-PC042 from Intune (Graph)", "CONTOSO-PC042 over the network"). Null in a file written before these fields existed.
+        [DataMember] public string SourceKind;
+        [DataMember] public string SourceText;
+        // Intune's view of another device, read from Microsoft Graph (SourceKind graph). Null for a snapshot of a PC.
+        [DataMember] public RemoteIntuneDevice IntuneRemote;
 
         public int Count(string kind)
         {
@@ -355,6 +361,7 @@ namespace PolicyVice
                 if (s.Notes == null) s.Notes = new List<string>();
                 if (s.IntuneProfiles == null) s.IntuneProfiles = new List<IntuneProfile>();
                 if (s.IntuneProblems == null) s.IntuneProblems = new List<string>();
+                if (s.IntuneRemote != null) s.IntuneRemote.Normalize();
                 foreach (PolicySetting p in s.Settings)
                 {
                     if (p.Profiles == null) p.Profiles = new List<ProfileRef>();

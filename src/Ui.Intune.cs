@@ -161,6 +161,7 @@ namespace PolicyVice
             string kind = profileKind.SelectedIndex > 0 ? (string)profileKind.SelectedItem : null;
             List<IntuneProfile> list = ProfileView.Filter(snap.IntuneProfiles, profileSearch.Text, kind, profilesProblemsOnly);
             profiles.EmptyText = snap.IntuneProfiles.Count > 0 ? "No profile matches the filter."
+                : remote != null ? "Intune profiles are read for this PC only. The Devices tab shows what Intune says about " + remote.Computer + "."
                 : Governance.SignInOff ? "Your organization has turned off sign-in, so Intune profiles are not read."
                 : signedIn ? (demo ? "No profiles." : "No Intune profiles were read. " + (snap.IntuneProblems.Count > 0 ? string.Join(" ", snap.IntuneProblems.ToArray()) : "Press Refresh."))
                 : "Sign in (top right) to see the Intune profiles that apply to this device.";
@@ -266,6 +267,7 @@ namespace PolicyVice
             }
             if (snap == null) return;
             if (snapFile != null) { Status("A snapshot has no Intune sign-in. Open Snapshot > Back to this device first."); return; }
+            if (demo && remote != null) { demoSignedIn = true; RefreshIntuneViews(); Status("Signed in (demo)."); return; }
             if (demo)
             {
                 demoSignedIn = true;
@@ -286,6 +288,7 @@ namespace PolicyVice
             }
             UpdateAccountButton();
             StartIntuneRead(true);
+            if (remote != null) RefreshIntuneViews();
         }
 
         // A user name that is already known for the sign-in: the saved sign-in of this tenant, else the user who joined the device.
@@ -382,7 +385,8 @@ namespace PolicyVice
         // Reads the Intune device and its profiles, and the names when asked, on a thread. The window shows them when done.
         void StartIntuneRead(bool names)
         {
-            if (demo || Governance.SignInOff || snap == null || snapFile != null) return;
+            // The saved Intune read of a tenant is for this PC. Another PC's view is on the Devices tab.
+            if (demo || Governance.SignInOff || snap == null || snapFile != null || remote != null) return;
             Account acc = Account.Current;
             if (acc == null || !acc.SignedIn) return;
             if (intuneBusy)
@@ -480,6 +484,10 @@ namespace PolicyVice
         void RefreshIntuneViews()
         {
             UpdateAccountButton();
+            if (demo && deviceAll.Count > 0 && !SignedIn) { deviceAll = new List<DeviceRow>(); deviceReads.Clear(); devicesStarted = false; }
+            if (demo && SignedIn && deviceAll.Count == 0 && CurrentTab == IdDevices) devicesStarted = false;
+            if (devicesStarted || CurrentTab == IdDevices) EnsureDevices();
+            if (!demo && SignedIn && CurrentTab == IdDevices && !deviceListBusy && deviceAll.Count == 0) ReadDeviceList(false);
             if (snap == null) return;
             deviceView.SetItems(IntuneState.DeviceItems(snap), DeviceTitle(snap));
             BindIntune();

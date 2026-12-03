@@ -1,8 +1,8 @@
 # Testing PolicyVice on a real device
 
-This checklist is for PolicyVice 2.2.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
+This checklist is for PolicyVice 2.3.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
 
-Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0. The browser sign-in checks at the end of part 10 are new in 2.2.0.
+Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0. The browser sign-in checks at the end of part 10 are new in 2.2.0. Parts 25 and 26, the Devices tab and Connect to a PC, are new in 2.3.0.
 
 ## Before you start
 
@@ -279,6 +279,33 @@ Remove-Item -Path 'HKLM:\SOFTWARE\Policies\PolicyViceTest' -Recurse
 - [ ] Open the device report and a changes report in a browser: no script runs and no request leaves the PC.
 - [ ] MSI as an administrator: an upgrade or uninstall with PolicyVice open closes it. A repair started by a standard user (`msiexec /fa PolicyVice.msi`, or **Repair** in Apps) does not run `taskkill.exe`.
 - [ ] `msiexec /i PolicyVice.msi /qn` over 2.0.x or 0.3.x finishes without error 2613 and without a restart.
+
+## 25. Devices (2.3.0)
+
+Signed in with an account that can read Intune.
+
+- [ ] The Devices tab lists the devices of the tenant, problems first. The count in the tab name matches the Intune admin center under Devices > All devices.
+- [ ] Search finds a device by name, by user and by serial number. In a big tenant, typing starts a search for names that start with the text, and the line above the list says the list is not complete.
+- [ ] Select a device with problems: the first lines say what is wrong, and the profiles, compliance policies, apps and remediations agree with the device page in the Intune admin center.
+- [ ] A device that has not checked in for weeks shows an old check-in date and is not called compliant just because it was.
+- [ ] Anything the account may not read is listed under **Not read** with a reason, and is not shown as zero.
+- [ ] **Open in Intune** opens the right device page. **Copy for ticket** has no IDs or links. **Export** saves a snapshot, an HTML report and a CSV that Excel shows without formulas.
+- [ ] Settings > Names and sign-in > Groups of a device on, then sign in again: the consent asks for Device.Read.All and GroupMember.Read.All, and the groups show. Off: the groups say they were not read.
+- [ ] Close and start PolicyVice without signing in: the list is shown, marked as saved. **Forget** removes `IntuneDevices-<tenant>.json`, and the list is empty.
+
+## 26. Connect to a PC (2.3.0)
+
+You need a second Windows PC, a name that resolves to it and an administrator account on it.
+
+- [ ] Header > Connect (or Ctrl+K > Connect to a PC...) opens the dialog. A name with a space, a slash or `\` is refused with a sentence, before anything is sent.
+- [ ] Connect reads the PC. The progress shows each step, and Cancel stops it quickly. The bar says "<PC> over the network", the tabs show that PC (settings, Intune apps and scripts, MDM events, Device), and the Device tab and the snapshot say it was read over the network and how.
+- [ ] Watch, Sync and Open in LogVice are off, with a reason. Back to this PC shows this PC again, and what is saved for this PC did not change.
+- [ ] Wrong name: a sentence says the PC was not found. Powered-off PC: it says it does not answer. Firewall rules off (WMI-In and Remote Event Log Management): it names the rules. A standard user account: it says access is denied and that the account must be an administrator.
+- [ ] **Use another account** with `DOMAIN\user` and a password connects, and nothing about the password is on disk or in the snapshot.
+- [ ] Stop the Remote Registry service on the PC, block WMI (or use a PC where it is blocked): PolicyVice offers to start Remote Registry. Answer no: nothing changes on the PC. Answer yes: the read works, and after Back to this PC the service is stopped again (and Disabled again if it was).
+- [ ] Do the same and end PolicyVice with Task Manager while connected. At the next start the service is put back, before anything else.
+- [ ] `PolicyVice.exe /computer <name>` opens the window on that PC. `PolicyVice.exe /computer <name> /snapshot x.json` writes the file, opens no window, and the file opens in PolicyVice as a snapshot of that PC.
+- [ ] The Devices tab: select a device that is on and press **Open full picture over the network**. It connects to that PC.
 
 ## What to send back
 

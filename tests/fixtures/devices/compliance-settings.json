@@ -1,0 +1,7 @@
+{
+  "value": [
+    { "setting": "DeviceThreatProtection.RequiredSecurityLevel", "settingName": "Require the device to be at or under the machine risk score", "instanceDisplayName": "Require the device to be at or under the machine risk score", "state": "nonCompliant", "currentValue": "High", "errorCode": "0", "sources": [ { "id": "dddddddd-1111-4222-8333-000000000001", "displayName": "Windows - Compliance baseline", "sourceType": "deviceCompliancePolicy" } ] },
+    { "setting": "Windows10.OsMinimumVersion", "settingName": "Minimum OS version", "state": "compliant", "currentValue": "10.0.26100.2314" },
+    { "setting": "Windows10.PasswordRequired", "settingName": "Require a password", "state": "error", "errorCode": "-2016330751", "errorDescription": "Could not evaluate" }
+  ]
+}

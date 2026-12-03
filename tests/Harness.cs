@@ -44,6 +44,9 @@ namespace PolicyVice.Tests
             OverviewTests.Run();
             Phase2Tests.Run();
             Round3Tests.Run();
+            DevicesTests.Run();
+            RemoteTests.Run();
+            RemoteUiTests.Run();
             Console.WriteLine(T.Passed + " passed, " + T.Failed + " failed");
             return T.Failed == 0 ? 0 : 1;
         }

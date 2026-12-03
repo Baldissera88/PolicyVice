@@ -24,8 +24,8 @@ namespace PolicyVice
             Tip(bMore, "More: the buttons that do not fit in the window");
             toolbar.Controls.Add(bMore);
             toolbar.Controls.SetChildIndex(bMore, toolbar.Controls.GetChildIndex(bSettings));
-            headerButtons = new FlatButton[] { bRefresh, bSync, bSnapshot, bCompare, bWatch, bExport, bLogVice, bTheme, bMore, bSettings, bHelp };
-            foldOrder = new FlatButton[] { bLogVice, bTheme, bExport, bCompare, bSnapshot, bWatch, bSync };
+            headerButtons = new FlatButton[] { bRefresh, bSync, bSnapshot, bCompare, bWatch, bConnect, bExport, bLogVice, bTheme, bMore, bSettings, bHelp };
+            foldOrder = new FlatButton[] { bLogVice, bTheme, bExport, bConnect, bCompare, bSnapshot, bWatch, bSync };
             header.Layout += delegate { FitHeader(); };
             foreach (FlatButton b in headerButtons) b.SizeChanged += delegate { FitHeader(); };
             Shown += delegate { FitHeader(); };
@@ -140,6 +140,7 @@ namespace PolicyVice
                 case IdEvents: item = events.Current == null ? null : events.Current.Setting; break;
                 case IdChanges: item = changes.Current == null ? null : changes.Current.Setting; break;
                 case IdProfiles: item = profiles.Current == null ? null : profiles.Current.Name; break;
+                case IdDevices: item = devices.Current == null ? null : devices.Current.DeviceName; break;
             }
             if (string.IsNullOrEmpty(item)) crumb.ShowPage(root);
             else crumb.ShowTrail(root, item);
@@ -154,7 +155,14 @@ namespace PolicyVice
             {
                 if (snapFile != null) f.Add("Snapshot");
                 else if (demo) f.Add("Demo data");
-                f.Add(snap.Computer);
+                // Where it was read: "This PC", or "CONTOSO-PC042 over the network", which names the PC.
+                string source = SnapshotSources.Describe(snap);
+                if (snap.SourceKind == SnapshotSources.KindNetwork && !string.IsNullOrEmpty(source)) f.Add(source);
+                else
+                {
+                    f.Add(snap.Computer);
+                    if (!string.IsNullOrEmpty(source)) f.Add(source);
+                }
                 DeviceInfo d = snap.Device ?? new DeviceInfo();
                 string join = d.Get("Join type");
                 if (!string.IsNullOrEmpty(join)) f.Add(join);

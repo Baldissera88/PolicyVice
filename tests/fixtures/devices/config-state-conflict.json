@@ -1,0 +1,9 @@
+{
+  "id": "bbbbbbbb-1111-4222-8333-000000000003",
+  "displayName": "Windows - Device restrictions",
+  "state": "conflict",
+  "settingStates": [
+    { "setting": "Policy.Config.Camera.AllowCamera", "settingName": "Allow camera", "instanceDisplayName": "Allow camera", "state": "conflict", "errorCode": "-2016281112", "errorDescription": "Conflict", "sources": [ { "id": "aaaaaaaa-1111-4222-8333-000000000003", "displayName": "Windows - Device restrictions", "sourceType": "deviceConfiguration" }, { "id": "cccccccc-1111-4222-8333-000000000077", "displayName": "Windows - Kiosk lockdown", "sourceType": "deviceConfiguration" } ] },
+    { "setting": "Policy.Config.Browser.AllowPopups", "settingName": "Allow pop-ups", "state": "compliant", "errorCode": "0" }
+  ]
+}

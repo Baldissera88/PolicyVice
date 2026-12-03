@@ -1,0 +1,5 @@
+{
+  "TotalRowCount": 1,
+  "Schema": [ {"Column":"DeviceName"},{"Column":"UserPrincipalName"},{"Column":"AppVersion"},{"Column":"InstallState"},{"Column":"InstallStateDetail"},{"Column":"LastModifiedDateTime"},{"Column":"DeviceId"},{"Column":"ErrorCode"},{"Column":"ApplicationId"},{"Column":"HexErrorCode"} ],
+  "Values": [ ["CONTOSO-PC042","anna@contoso.com","5.1.2","Failed","SeeInstallErrorCode","2026-11-24T04:12:00",  "7c1d3e20-5a44-4d0b-9a7e-0b9c2f6a1d11", -2016345060, "eeeeeeee-1111-4222-8333-000000000002", "0x87D1041C"] ]
+}

@@ -16,8 +16,8 @@ namespace PolicyVice
             ctx.Snapshot = snap;
             ctx.NowUtc = DateTime.UtcNow;
             ctx.Demo = demo;
-            ctx.FromFile = snapFile != null;
-            ctx.Since = snapFile == null ? sinceLast : null;
+            ctx.FromFile = snapFile != null || remote != null;
+            ctx.Since = snapFile == null && remote == null ? sinceLast : null;
             ctx.SignedIn = SignedIn;
             ctx.SignInOff = Governance.SignInOff;
             OverviewData o = OverviewBuilder.From(ctx);

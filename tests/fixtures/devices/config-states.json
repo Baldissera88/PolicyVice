@@ -1,0 +1,7 @@
+{
+  "value": [
+    { "id": "bbbbbbbb-1111-4222-8333-000000000003", "displayName": "Windows - Device restrictions", "state": "conflict", "platformType": "windows10AndLater", "settingCount": 3, "userPrincipalName": "" },
+    { "id": "bbbbbbbb-1111-4222-8333-000000000009", "displayName": "Windows - Update ring Broad", "state": "compliant", "platformType": "windows10AndLater", "settingCount": 4 },
+    { "id": "bbbbbbbb-1111-4222-8333-000000000010", "displayName": "Windows - Wi-Fi Contoso", "state": "error", "platformType": "windows10AndLater", "settingCount": 2 }
+  ]
+}

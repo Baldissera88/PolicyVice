@@ -121,6 +121,12 @@ namespace PolicyVice
             "DeviceManagementManagedDevices.Read.All"
         };
 
+        // Settings > Names and sign-in: read the groups of a device too. Takes effect at the next sign-in.
+        public static bool GroupsWanted
+        {
+            get { return Prefs.GetBool("DeviceGroups", false); }
+        }
+
         // The scopes of one sign-in: the account, a refresh token and the four read-only Intune permissions.
         public static string Scopes
         {
@@ -128,6 +134,8 @@ namespace PolicyVice
             {
                 StringBuilder b = new StringBuilder("openid profile offline_access");
                 foreach (string p in Permissions) b.Append(" https://graph.microsoft.com/").Append(p);
+                // Optional, off by default: the groups of a device on the Devices tab need two more read permissions.
+                if (GroupsWanted) foreach (string p in DeviceRequests.GroupPermissions) b.Append(" https://graph.microsoft.com/").Append(p);
                 return b.ToString();
             }
         }

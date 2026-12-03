@@ -1,0 +1,8 @@
+{
+  "value": [
+    { "id": "11111111-2222-4333-8444-555555555503", "deviceName": "ANDROID-ANNA", "operatingSystem": "Android", "osVersion": "14", "complianceState": "compliant", "lastSyncDateTime": "2026-11-24T05:00:00Z", "userPrincipalName": "anna@contoso.com", "userDisplayName": "Anna Contoso", "managementAgent": "mdm", "managedDeviceOwnerType": "personal", "enrolledDateTime": "2025-09-01T10:00:00Z", "model": "Pixel", "manufacturer": "Google", "serialNumber": "AND123", "joinType": "azureADRegistered", "deviceEnrollmentType": "androidEnterpriseCorporateWorkProfile" },
+    { "id": "11111111-2222-4333-8444-555555555504", "deviceName": "CONTOSO-MAC01", "operatingSystem": "macOS", "osVersion": "15.1", "complianceState": "error", "lastSyncDateTime": "2026-11-22T09:00:00Z", "userPrincipalName": "carl@contoso.com", "userDisplayName": "Carl Contoso", "managementAgent": "mdm", "managedDeviceOwnerType": "company", "model": "MacBook Air", "manufacturer": "Apple", "serialNumber": "C02XYZ" },
+    { "id": "not a device" , "deviceName": null },
+    { "deviceName": "No id" }
+  ]
+}

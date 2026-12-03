@@ -21,6 +21,8 @@ namespace PolicyVice
 
         readonly ISettingStore store = new PrefsSettingStore();
         readonly string tenantId;
+        // Forget removed the saved names, profiles and device list during this dialog.
+        public bool Forgot;
         readonly SubjectList subjects;
         readonly Panel head = new Panel();
         readonly TextBox search = new TextBox();
@@ -463,10 +465,17 @@ namespace PolicyVice
             });
             SettingRow clientRow = new SettingRow(Glyphs2.Code, "Client ID", policyId != null ? "Set by your organization with the policy value ClientId. It takes the place of this one." : null, client);
             l.Add(Bind("clientid", clientRow));
+            Toggle groups = new Toggle();
+            groups.On = SignInConfig.GroupsWanted;
+            groups.Changed += Safe.Wrap(delegate { Prefs.SetBool("DeviceGroups", groups.On); RefreshMarks(); });
+            l.Add(Bind("devicegroups", new SettingRow(Glyphs3.Network, "Groups of a device", null, groups)));
             FlatButton bForget = SmallButton("Forget", delegate
             {
                 NameCache.Delete(tenantId);
                 IntuneCache.Delete(NameCache.Folder, tenantId);
+                GraphDevices.ForgetList(tenantId);
+                if (Account.Current != null && Names.IsGuid(Account.Current.TenantId)) GraphDevices.ForgetList(Account.Current.TenantId);
+                Forgot = true;
                 AccountStore.Default().Delete(tenantId);
                 Account a = Account.Current;
                 // Without this the saved sign-in would be written again at the next renewal.
@@ -489,10 +498,12 @@ namespace PolicyVice
             DateTime? names = NameCache.Updated(tenantId);
             IntuneCache c = IntuneCache.Load(NameCache.Folder, tenantId, null);
             bool kept = AccountStore.Default().Exists(tenantId);
+            DeviceListCache list = GraphDevices.LoadCached(tenantId);
             return "Names: " + (names.HasValue ? "saved " + names.Value.ToString("yyyy-MM-dd HH:mm", inv) : "none") + "\n" +
                 "Profiles: " + (c != null ? "read " + c.ReadUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv) : "none") + "\n" +
+                "Devices: " + (list != null ? "list of " + list.Devices.Count + " read " + list.ReadUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv) : "none") + "\n" +
                 "Sign-in: " + (kept ? "kept on this PC, encrypted" : "not kept") + "\n" +
-                NameCache.Folder + "\\IntuneNames-" + tenantId + ".tsv, IntuneProfiles-" + tenantId + ".json, account-" + tenantId + ".bin";
+                NameCache.Folder + "\\IntuneNames-" + tenantId + ".tsv, IntuneProfiles-" + tenantId + ".json, IntuneDevices-" + tenantId + ".json, account-" + tenantId + ".bin";
         }
 
         void BuildUpdates(List<Control> l)
@@ -588,6 +599,10 @@ namespace PolicyVice
             SettingRow names = new SettingRow(Glyphs2.Apps, "Saved names and profiles", NameCache.Folder + "\nIntuneNames-<tenant>.tsv and IntuneProfiles-<tenant>.json", new ButtonStrip(bNames));
             names.MonoDesc = true;
             l.Add(Bind("namecachefile", names));
+            FlatButton bDevices = SmallButton("Open folder", delegate { MainForm.OpenPath(NameCache.Folder); });
+            SettingRow devs = new SettingRow(Glyphs3.Network, "Saved list of Intune devices", NameCache.Folder + "\nIntuneDevices-<tenant>.json", new ButtonStrip(bDevices));
+            devs.MonoDesc = true;
+            l.Add(Bind("devicelistfile", devs));
             Toggle keep = new Toggle();
             keep.On = Prefs.GetBool("KeepHistory", true) && !Governance.HistoryOff;
             keep.Enabled = !Governance.HistoryOff;

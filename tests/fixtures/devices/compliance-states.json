@@ -1,0 +1,8 @@
+{
+  "value": [
+    { "id": "dddddddd-1111-4222-8333-000000000001", "displayName": "Windows - Compliance baseline", "state": "nonCompliant", "platformType": "windows10AndLater", "settingCount": 6, "version": 3, "userPrincipalName": "anna@contoso.com" },
+    { "id": "dddddddd-1111-4222-8333-000000000002", "displayName": "Windows - BitLocker required", "state": "compliant", "platformType": "windows10AndLater", "settingCount": 1, "version": 1, "userPrincipalName": "anna@contoso.com" },
+    { "id": "dddddddd-1111-4222-8333-000000000003", "displayName": "Default Device Compliance Policy", "state": "compliant", "platformType": "all", "settingCount": 2, "version": 1 },
+    { "id": "dddddddd-1111-4222-8333-000000000004", "displayName": "Windows - Defender must run", "state": "error", "platformType": "windows10AndLater", "settingCount": 2, "version": 2, "settingStates": [ { "setting": "Windows10.DefenderEnabled", "settingName": "Microsoft Defender Antimalware", "state": "error", "errorCode": "0x80070005", "errorDescription": "Access denied" } ] }
+  ]
+}

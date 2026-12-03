@@ -69,9 +69,13 @@ eval $X --theme vice --size 1480x860 --page account --shot docs/images/policyvic
 eval $X --theme vice --size 1480x860 --tab intune --shot docs/images/policyvice-intune.png
 eval $X --theme vice --size 760x700 --shot docs/images/policyvice-narrow.png
 eval $X --theme vice --size 1480x860 --signedout --tab profiles --shot docs/images/policyvice-signedout.png
+eval $X --theme vice --size 1480x1000 --tab devices --select CONTOSO-PC017 --shot docs/images/policyvice-devices.png
+eval $X --theme vice --size 1040x760 --page connect --shot docs/images/policyvice-connect.png
+eval $X --theme vice --size 1040x860 --page connect --select error --shot docs/images/policyvice-connect-error.png
+eval $X --theme vice --size 1480x860 --computer CONTOSO-PC017 --tab settings --shot docs/images/policyvice-remote.png
 ```
 
-Use `--theme light`, `dark`, `terminal` and `synthwave` with `--size 1480x1000` for the theme pictures (the Amber theme has no picture). `--tab <name or number>` picks a tab, and `--select` picks a setting or a profile on it. `--page` picks a window or a page: `about`, `settings` (with `--select <subject>`: `general`, `reading`, `names`, `updates`, `logvice`, `data` or `needs`), `lookup` (with `--select <query>`), `palette` (the Ctrl+K box, with `--select <text to type>`), `account`, `help`, `help-problem`, `help-feature`, `help-author` and `update`. `--signedout` shows the demo as if nobody had signed in. A run with `--shot` saves nothing to the registry and makes no update check. Take every picture again after the version bump, so the status bar shows the new version. Look at each picture before you commit it, and remove pictures that no page links to.
+Use `--theme light`, `dark`, `terminal` and `synthwave` with `--size 1480x1000` for the theme pictures (the Amber theme has no picture). `--tab <name or number>` picks a tab (`devices` with `--select <device>` picks and reads that device), and `--select` picks a setting or a profile on it. `--page` picks a window or a page: `about`, `settings` (with `--select <subject>`: `general`, `reading`, `names`, `updates`, `logvice`, `data` or `needs`), `lookup` (with `--select <query>`), `palette` (the Ctrl+K box, with `--select <text to type>`), `account`, `connect` (the Connect to a PC dialog, with `--select progress` or `--select error`), `help`, `help-problem`, `help-feature`, `help-author` and `update`. `--computer <name>` opens the demo on a remote PC, with the banner. `--signedout` shows the demo as if nobody had signed in. A run with `--shot` saves nothing to the registry and makes no update check. Take every picture again after the version bump, so the status bar shows the new version. Look at each picture before you commit it, and remove pictures that no page links to.
 
 ## Before a release: checklist
 

@@ -385,6 +385,7 @@ namespace PolicyVice
         void OpenInLogViceAt(string[] targets, string find, DateTime? time)
         {
             if (targets == null || targets.Length == 0) return;
+            if (remote != null) { Status(RemoteView.ReasonLogVice(remote.Computer)); return; }
             string exe = LogViceLink.Find();
             if (exe == null)
             {

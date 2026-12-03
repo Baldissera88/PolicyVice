@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-ff4fa3">
+  <img alt="Version 2.3.0" src="https://img.shields.io/badge/version-2.3.0-ff4fa3">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -30,6 +30,8 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
 - **Every setting, with its source.** MDM settings and every value under `SOFTWARE\Policies`, with the value and what it means, the CSP URI, the registry path, every provider or GPO that sets it and which one wins, and its Group Policy counterpart.
 - **Which Intune profile set it.** An **Intune profile** column and a section in the detail pane, with the kind and state of the profile. A setting that two profiles set is a finding.
 - **Intune profiles of this device.** A tab with the profiles that apply, with kind, state and the time of the last report. Profiles with an error or a conflict come first. One press filters the Settings tab to the settings of a profile.
+- **Every device in Intune.** A **Devices** tab lists the devices of your tenant with compliance, last check-in and problems, and shows what Intune says about one: its profiles, compliance policies, apps, remediations and hardware. Read-only, after you sign in.
+- **Any PC over the network.** **Connect to a PC...** reads another Windows PC the way PolicyVice reads this one, through WMI, Remote Event Log Management and file sharing, and shows the same tabs. Read-only. Watch, Sync and LogVice stay off for it.
 - **Intune's view of the device.** Compliance, last check-in, primary user, management agent, ownership and enrolled date, next to the local details.
 - **Findings.** Conflict, error, orphan, unmanaged value, set twice. Click a count at the top to filter on it.
 - **Who wrote a value.** A value under the policy keys gets an owner when the evidence is good: Defender for Endpoint, BitLocker, Microsoft 365 Apps, Office cloud policy, Configuration Manager or a Windows default. Unmanaged is kept for what is unexplained, with a "maybe" hint where there is one, and "left by a removed Intune setting" for what a deleted setting left behind.
@@ -107,10 +109,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PolicyVice.msi /qn` |
-| Uninstall command | `msiexec /x {0E19725B-EAF3-4FE0-9608-65969030E473}
- /qn` |
-| Detection | MSI product code `{0E19725B-EAF3-4FE0-9608-65969030E473}
-` (version 2.2.0) |
+| Uninstall command | `msiexec /x {11E79854-976D-463B-95FD-2282647B83BD} /qn` |
+| Detection | MSI product code `{11E79854-976D-463B-95FD-2282647B83BD}` (version 2.3.0) |
 | Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (the same for every version) |
 | Install context | System |
 
@@ -135,6 +135,7 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 | Tab | Contents |
 |---|---|
 | Overview | The answer in one line, the counts, what needs a look, since last time, the changes of the last 7 days, Intune profiles with problems, the device, recent MDM errors, and a prompt to sign in |
+| Devices | Every device in Intune, after sign-in: compliance, last check-in, join type and problems. Select one to see its profiles, compliance policies, apps, remediations and hardware, with Open full picture over the network, Open in Intune, Copy for ticket and Export |
 | Settings | Every MDM setting and every value under `SOFTWARE\Policies`, with value and meaning, source, scope, Intune profile and findings |
 | Intune profiles | The Intune profiles that apply to this device, with kind, state, last report and how many of their settings PolicyVice found here. Shown after sign-in, or from what was saved |
 | Intune apps and scripts | Win32 apps, platform scripts and remediations from the Intune Management Extension, failed ones first |
@@ -218,6 +219,52 @@ Without the sign-in, PolicyVice shows what it last saved for the tenant, marked 
 
 ![The account menu](docs/images/policyvice-account.png)
 
+## Devices
+
+The **Devices** tab lists the devices of your tenant, from Microsoft Graph, after you sign in. It shows the name, the user, the operating system, compliance, the last check-in, the join type and how many problems Intune reports. Devices with problems come first. Search matches name, user and serial number. In a big tenant, search asks Intune for names that start with what you type.
+
+![The Devices tab with a device that has problems](docs/images/policyvice-devices.png)
+
+Select a device and PolicyVice reads its details in the background: the profiles and their errors and conflicts, the compliance policies, the apps, the remediations, the platform scripts, the hardware and, if you turned it on, its groups. The first lines say in plain words what is wrong. Anything it could not read is listed under **Not read**, with the reason, and is never shown as zero.
+
+| Button | What it does |
+|---|---|
+| Open full picture over the network | Connects to the PC (see below) and shows all the tabs for it, as if you were on it. It needs the PC to be on and reachable |
+| Open in Intune | Opens the device in the Intune admin center in your browser |
+| Copy for ticket | A short text with the problems of the device, with no IDs |
+| Export | The device as a snapshot, an HTML report or a CSV file |
+
+**What it needs.** The sign-in to Intune, with the permission `DeviceManagementManagedDevices.Read.All` and the others that the sign-in already asks for (see [Sign in to Intune](#sign-in-to-intune)), and an account with a role that can read Intune, such as Intune read-only operator. Nothing else.
+
+**Groups of a device (optional).** The groups that a device is in need two more read permissions, `Device.Read.All` and `GroupMember.Read.All`. They are off by default, and are asked for only when you turn on **Settings > Names and sign-in > Groups of a device** and sign in again. Without them everything else works, and the groups say they were not read.
+
+The list is saved for the tenant in `%LOCALAPPDATA%\PolicyVice\IntuneDevices-<tenant>.json` and shown, marked as saved, before you sign in. **Forget** removes it with the other saved Intune data.
+
+## Connect over the network
+
+**Connect to a PC...** is in the header (under **More** in a narrow window), in Ctrl+K and on the Devices tab. Type a name such as `CONTOSO-PC042` or `CONTOSO-PC042.contoso.com`, and press **Connect**. PolicyVice shows each step, with **Cancel**, and then opens the PC in the same window. A bar at the top says "CONTOSO-PC042 over the network", with **Back to this PC** and **Disconnect**.
+
+![The Connect to a PC dialog](docs/images/policyvice-connect.png)
+
+![When the Remote Registry service is stopped, PolicyVice says so and offers to start it](docs/images/policyvice-connect-error.png)
+
+![A PC read over the network](docs/images/policyvice-remote.png)
+
+It reads the same things as for this PC: the MDM and policy registry through WMI (`StdRegProv`), Group Policy results through WMI, the MDM events through Remote Event Log Management, and the names of apps and scripts from the Intune logs over file sharing. Group Policy and the MDM events can be turned off in the dialog for a faster read. If one part fails, the others still show, and the failure is written down.
+
+**What it needs on the other PC, and on the way to it:**
+
+- **Administrator rights.** The account you run PolicyVice with must be an administrator on that PC. Or turn on **Use another account** in the dialog and type `DOMAIN\user` or a user principal name and its password. They are kept in memory for that connection only and never saved.
+- **Firewall rules.** On that PC: *Windows Management Instrumentation (WMI-In)*, *Remote Event Log Management* and, for the names of apps and scripts and the Remote Registry service, *File and Printer Sharing* (SMB, port 445). In practice: ports 135, the dynamic RPC ports and 445 must be open from your PC.
+- **A path to the PC.** The PC must be on and answer by name. Over VPN, the VPN must be up and the name must resolve. An Entra joined PC that is not on the company network is usually not reachable this way: use the Devices tab for what Intune says instead.
+- **Remote Registry.** WMI is used first. If it is blocked and the Remote Registry service on that PC is stopped, PolicyVice says so and offers to start it. **It starts it only when you press the button.** If the service is disabled it sets it to Manual first. When you disconnect, go back to this PC or close PolicyVice, it puts the service back as it was. If PolicyVice is closed in a way that skips this, the next start restores it before anything else. This is the only thing PolicyVice ever changes on another PC.
+
+Errors are written as sentences that say what to do, such as "Its firewall blocks remote administration" or "Access is denied. The account is not an administrator on that PC", not as error codes.
+
+**What is off over the network.** Watch (it follows this PC's registry), Sync (it starts this PC's task), the admin banner and Open in LogVice. Each is greyed out with the reason in the bar and in Ctrl+K. Snapshots, Compare, Copy for ticket and the exports work, and a snapshot says in its header that it was read over the network, from which PC, and how. A remote read never replaces what is saved for this PC.
+
+On the command line, `PolicyVice.exe /computer CONTOSO-PC042` opens the window on that PC. With `/snapshot`, `/report` or `/csv` no window opens, and the file is written for that PC.
+
 ## What is saved where
 
 | What | Where | Removed by |
@@ -225,6 +272,7 @@ Without the sign-in, PolicyVice shows what it last saved for the tenant, marked 
 | Your settings | `HKEY_CURRENT_USER\Software\PolicyVice` | Reset on each Settings page |
 | Names of apps, scripts and remediations | `%LOCALAPPDATA%\PolicyVice\IntuneNames-<tenant>.tsv` | Settings > Names and sign-in > Forget |
 | Intune profiles and device, as last read | `%LOCALAPPDATA%\PolicyVice\IntuneProfiles-<tenant>.json` | The same Forget |
+| The list of Intune devices, as last read | `%LOCALAPPDATA%\PolicyVice\IntuneDevices-<tenant>.json` | The same Forget |
 | The saved sign-in, only with Stay signed in | `%LOCALAPPDATA%\PolicyVice\account-<tenant>.bin`, encrypted with DPAPI | Sign out, or the same Forget |
 | History of reads | `%LOCALAPPDATA%\PolicyVice\History\*.json.gz`, 30 days and at most 200 files | Settings > Data and privacy > Clear |
 | Files you save | Where you choose: snapshots, reports and CSV files | You |
@@ -315,6 +363,8 @@ PolicyVice.exe <snapshot.json>          Open a saved snapshot
 PolicyVice.exe /snapshot <file.json>    Save a snapshot of this device
 PolicyVice.exe /report <file.html>      Save an HTML report of this device
 PolicyVice.exe /csv <file.csv>          Save all settings as CSV
+PolicyVice.exe /computer <name>         Open the window on another PC, read over the network
+PolicyVice.exe /computer <name> /snapshot <file.json>   Also with /report and /csv: save a file for that PC, no window
 PolicyVice.exe /diff <a.json> <b.json> [/out <file.html>]
 PolicyVice.exe /explain <name> [/out <file.txt>]
 PolicyVice.exe /checkupdate             Ask GitHub if there is a newer PolicyVice
@@ -323,7 +373,7 @@ PolicyVice.exe /checkupdate             Ask GitHub if there is a newer PolicyVic
 --timing                                Write how long each step of the start took to %TEMP%\PolicyVice-start.txt
 ```
 
-`/explain` looks a setting up in the built-in catalog, the same as Look up a setting, and writes the text to the file. It exits with 1 when nothing is found. The command line never signs in and never saves history.
+`/explain` looks a setting up in the built-in catalog, the same as Look up a setting, and writes the text to the file. It exits with 1 when nothing is found. The command line never signs in and never saves history. With `/computer` it reads with the account that runs PolicyVice and prints each step.
 
 The exit code is 0 when done, 1 on an error, and 2 when `/snapshot`, `/report` or `/csv` found conflicts, errors, orphans or unmanaged values. PolicyVice is a Windows app, so PowerShell does not wait for it on its own. Use `Start-Process` with `-Wait`:
 
@@ -390,7 +440,7 @@ The **Help** button has **Look up a setting**, **Report a problem**, **Suggest a
 
 ## Try it without a device
 
-`PolicyVice.exe --demo` opens the window with sample data from a made-up device, CONTOSO-PC042, including conflicts, an orphan, an unmanaged value, failed apps and scripts, eight Intune profiles (with an error, a conflict and a setting that two profiles set), the Intune details of the device, a saved change since last time and changes over 7 days, an app that was deleted in Intune, a throttled read from Intune, a value owned by Configuration Manager, enrollments that Windows keeps for itself, and a simulated change when you press Watch. **Sign in** works in the demo without a network. The screenshots in this README come from the demo.
+`PolicyVice.exe --demo` opens the window with sample data from a made-up device, CONTOSO-PC042, including conflicts, an orphan, an unmanaged value, failed apps and scripts, eight Intune profiles (with an error, a conflict and a setting that two profiles set), the Intune details of the device, a saved change since last time and changes over 7 days, an app that was deleted in Intune, a throttled read from Intune, a value owned by Configuration Manager, enrollments that Windows keeps for itself, and a simulated change when you press Watch, twelve Intune devices (one with problems in every part) and a PC to connect to: choose **Connect to a PC...** and keep the name. **Sign in** works in the demo without a network. The screenshots in this README come from the demo.
 
 ## How it works
 
@@ -405,10 +455,12 @@ The **Help** button has **Look up a setting**, **Report a problem**, **Suggest a
 | Intune apps and scripts | `HKLM\SOFTWARE\Microsoft\IntuneManagementExtension`, and app names from the IME logs |
 | Device | The Windows join APIs, `CloudDomainJoin`, `Enrollments`, `Provisioning\OMADM` and `SOFTWARE\Microsoft\CCM` |
 | Intune profiles and device | Microsoft Graph, after you sign in: the managed device, its configuration report and the settings of each profile |
+| Intune devices | Microsoft Graph, after you sign in: the list of managed devices, and for one device its profiles, compliance policies, apps, remediations, hardware and, if turned on, groups |
+| Another PC | WMI (`root\default` StdRegProv, `root\RSOP`, `root\cimv2`), the Remote Registry service when needed, Remote Event Log Management and the `C$` share, with the account you choose |
 | MDM errors | `Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider/Admin` |
 | Names and descriptions | The built-in Policy CSP catalog, and the ADMX and ADML files in `%WINDIR%\PolicyDefinitions` and the ingested ADMX |
 
-PolicyVice only reads. It writes nothing to the device except its own settings in `HKEY_CURRENT_USER\Software\PolicyVice`, its own files in `%LOCALAPPDATA%\PolicyVice` (see [What is saved where](#what-is-saved-where)) and the files you save. The one exception is **Sync**, which starts Windows' own sync task when you press it.
+PolicyVice only reads. Over the network it changes nothing on the other PC, except starting the Remote Registry service when you ask it to and putting it back. It writes nothing to the device except its own settings in `HKEY_CURRENT_USER\Software\PolicyVice`, its own files in `%LOCALAPPDATA%\PolicyVice` (see [What is saved where](#what-is-saved-where)) and the files you save. The one exception is **Sync**, which starts Windows' own sync task when you press it.
 
 Where each location comes from, and what is documented by Microsoft or only observed on devices, is written down in [docs/research](docs/research).
 
@@ -423,6 +475,8 @@ Where each location comes from, and what is documented by Microsoft or only obse
 - Owner rules are conservative. A value written by Edge, Chrome, Adobe or an installer still shows as Unmanaged, with a hint. See [docs/research/owners.md](docs/research/owners.md).
 - Without a sign-in, app names come from the IME logs, so apps that have not been processed since the logs rolled over show their ID, and scripts and remediations always do.
 - Sign-in uses the browser by default. With your own app registration it needs the redirect address `http://localhost`. The code sign-in is the fallback, and tenants that block it with Conditional Access need the browser, or the Intune parts stay empty.
+- A PC read over the network needs administrator rights on it, open firewall rules and a path to it. It cannot be read when it is off, when it is only on the internet, or when a firewall blocks WMI, and Group Policy results of a PC that nobody has signed in to may be empty. See [Connect over the network](#connect-over-the-network).
+- The Devices tab shows what Intune reports, which can be hours old. A device that was never in the list does not show up, and the groups of a device need two extra permissions.
 - Watch only runs while PolicyVice is open.
 - The exe and MSI are unsigned. SmartScreen warns on downloaded copies, and AppLocker or WDAC need them signed with your own certificate.
 
@@ -457,6 +511,8 @@ PolicyVice is plain C# 5 and Windows Forms on .NET Framework 4.5, with no NuGet 
 | `src/IntuneProfiles.cs`, `src/IntuneDevice.cs`, `src/IntuneState.cs` | Intune profiles and device, matching them to settings, and the saved copy |
 | `src/History.cs`, `src/Overview*.cs` | Saved reads, and the Overview with its cards |
 | `src/Lookup.cs`, `src/Ticket.cs` | Look up a setting and Copy for ticket |
+| `src/IntuneDevices.cs`, `src/GraphDevices.cs`, `src/RemoteUi.cs` | The Intune device list and details, the calls to Graph for them, and the rules of the Devices tab and the Connect dialog |
+| `src/Remote*.cs` | Reading another PC: target and preflight, WMI and Remote Registry, the Remote Registry start and restore, errors in words |
 | `src/Names.cs`, `src/IntuneNames.cs` | User names, provider names, readable areas and values, the saved name cache, and reading names from Intune one by one |
 | `src/Owners.cs` | The rules that say who wrote a value under the policy keys |
 | `src/CspCatalog.cs`, `src/Enrich.cs` | The Policy CSP catalog, and the names, value meanings and conflicts it gives |
@@ -467,7 +523,7 @@ PolicyVice is plain C# 5 and Windows Forms on .NET Framework 4.5, with no NuGet 
 | `src/Updater.cs`, `src/Feedback.cs`, `src/Governance.cs` | Updates, Help messages, and the policy values |
 | `src/LogViceLink.cs` | Finds and opens LogVice |
 | `src/Ui.*.cs` | The window, controls, the Ctrl+K box and themes (the same palettes as LogVice) |
-| `src/Demo.cs`, `src/DemoIntune.cs` | Sample data for `--demo` |
+| `src/Demo.cs`, `src/DemoIntune.cs`, `src/DemoDevices.cs` | Sample data for `--demo` |
 | `tests/` | Tests for the collector, findings, owners, snapshots, diff, exports, throttling, sign-in and Intune matching |
 | `policy/` | The administrative template |
 | `res/PolicyCsp.tsv.gz` | The Policy CSP catalog, built by `tools/build_csp_catalog.py` (see [docs/research/catalog.md](docs/research/catalog.md)) |

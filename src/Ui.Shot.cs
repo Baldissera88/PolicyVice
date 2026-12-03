@@ -6,7 +6,9 @@ namespace PolicyVice
 
     // Screenshots for the README and the release notes: PolicyVice.exe --demo --shot <file> [--size WxH] [--page <name>] [--select <text>] [--tab <n or id>]
     // Pages: about, settings (--select picks the subject), help, account (the account menu), lookup (--select is the search),
-    // help-problem, help-feature, help-author, update. --signedout starts the demo without the sign-in.
+    // help-problem, help-feature, help-author, update, connect (Connect to a PC, --select progress or error shows those states).
+    // --signedout starts the demo without the sign-in. --computer <name> opens the demo on a PC over the network (the remote banner).
+    // --tab devices shows the Devices tab, and --select picks a device by name on it.
     // Without --page the main window is shown, on the tab given. --select then picks a setting, or a profile on the profiles tab, by name.
     public sealed partial class MainForm
     {
@@ -39,6 +41,9 @@ namespace PolicyVice
                 if (CurrentTab == IdProfiles)
                     foreach (IntuneProfile p in profiles.Rows)
                         if ((p.Name ?? "").IndexOf(o.Select, StringComparison.OrdinalIgnoreCase) >= 0) { profiles.Select(p); break; }
+                if (CurrentTab == IdDevices)
+                    foreach (DeviceRow dr in devices.Rows)
+                        if ((dr.DeviceName ?? "").IndexOf(o.Select, StringComparison.OrdinalIgnoreCase) >= 0) { devices.Select(dr); ReadSelectedDevice(); break; }
             }
             Form page = null;
             switch (o.Page)
@@ -65,6 +70,7 @@ namespace PolicyVice
                 case "account": ShowAccountMenu(); break;
                 case "lookup": page = new LookupDialog(theme, snap, o.Select); break;
                 case "palette": OpenPalette(o.Select); break;
+                case "connect": page = new ConnectDialog(theme, true, DemoDevices.ProblemName, false, o.Select); break;
             }
             if (page != null)
             {

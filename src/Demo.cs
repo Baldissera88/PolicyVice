@@ -284,6 +284,37 @@ namespace PolicyVice
             if (s.Notes != null) s.Notes.Clear();
             if (s.Intune == null || s.Intune.Count == 0) s.Intune = SampleIntune(now);
             if (intune) DemoIntune.Build(s, now.ToUniversalTime(), IntuneDeviceId, EntraDeviceId);
+            s.SourceKind = SnapshotSources.KindLocal;
+            s.SourceText = SnapshotSources.ThisPc;
+            return s;
+        }
+
+        // The demo PC that is "read over the network": the sample device under another name, with how it was read. Nothing is read.
+        public static Snapshot Remote(string pc, int variant)
+        {
+            Snapshot s = Build(variant, false);
+            string name = string.IsNullOrEmpty(pc) ? DemoDevices.ProblemName : pc.ToUpperInvariant();
+            bool problem = name == DemoDevices.ProblemName;
+            s.Computer = name;
+            s.UserName = problem ? "CONTOSO\\erik.madsen" : "CONTOSO\\maria.jensen";
+            s.OsVersion = problem ? "Windows 11 Enterprise 24H2 (26100.2605)" : s.OsVersion;
+            foreach (InfoItem i in s.Device.Items)
+            {
+                if (i.Label == "Computer name") i.Value = name;
+                else if (i.Label == "Join user" || i.Label == "Enrolled user") i.Value = problem ? "erik.madsen@contoso.com" : "maria.jensen@contoso.com";
+                else if (i.Label == "Intune device ID" && problem) i.Value = DemoDevices.ProblemId;
+                else if (i.Label == "Manufacturer" && problem) i.Value = "Dell Inc.";
+                else if (i.Label == "Model" && problem) i.Value = "Latitude 5440";
+                else if (i.Label == "Serial number" && problem) i.Value = "7KQ2M93";
+                else if (i.Label == "Version" && problem) i.Value = "24H2";
+                else if (i.Label == "Build" && problem) i.Value = "26100.2605";
+            }
+            s.Device.Add("Collection", RemoteCollector.LabelRead, name + ".contoso.local: registry through WMI, Group Policy through WMI, events through Remote Event Log Management");
+            s.Device.Add("Collection", RemoteCollector.LabelBy, "CONTOSO\\anna.hansen");
+            s.Device.Add("Collection", "Time to read", "41 seconds");
+            s.Device.Add("Collection", RemoteCollector.LabelRemoteRegistry, "Stopped (Disabled)");
+            s.SourceKind = SnapshotSources.KindNetwork;
+            s.SourceText = SnapshotSources.OverNetwork(name);
             return s;
         }
 

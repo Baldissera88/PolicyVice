@@ -1,5 +1,19 @@
 # Changelog
 
+## PolicyVice 2.3.0
+
+3 December 2026.
+
+- **Devices tab**: every device of your tenant from Microsoft Graph, with compliance, last check-in, join type and problems, problems first. Search by name, user or serial number. Select a device to read its profiles, compliance policies, apps, remediations, platform scripts and hardware in the background, with a plain sentence on what is wrong. What could not be read is listed with the reason. **Open full picture over the network**, **Open in Intune**, **Copy for ticket** and **Export** (snapshot, HTML, CSV).
+- **Connect to a PC...**: read another Windows PC over the network, read-only, with WMI, Remote Event Log Management and file sharing. It is in the header, in More and in Ctrl+K. Name, optional other account (kept in memory only), progress, Cancel, and errors as plain sentences. The PC opens in the same window under a bar, "<PC> over the network", with **Back to this PC**. Watch, Sync and Open in LogVice are off for it, each with a reason, and a remote read never replaces what is saved for this PC.
+- **Remote Registry on request**: when WMI is blocked and the Remote Registry service is stopped, PolicyVice offers to start it, and only does after you agree. It puts the service back when you disconnect or close, and at the next start if it was closed in a way that skipped that.
+- **Command line**: `/computer <name>` opens the window on another PC. With `/snapshot`, `/report` or `/csv` it saves a file and opens no window.
+- **Sources in snapshots**: a snapshot says whether it was read on this PC or over the network, from which PC and how. The header shows it.
+- **Groups of a device (optional)**: Settings > Names and sign-in > Groups of a device adds the read permissions `Device.Read.All` and `GroupMember.Read.All` at the next sign-in. Off by default.
+- **Saved device list**: the list is saved per tenant in `IntuneDevices-<tenant>.json`, named in Settings > Data and privacy, and removed by Forget.
+- **Demo**: twelve Contoso devices, one with problems in every part, and a PC to connect to.
+- Tests for the portal link, the CSV export, the Connect input checks, the remote view texts, the command line, the demo devices, and the settings rows.
+
 ## PolicyVice 2.2.0
 
 2 December 2026.
