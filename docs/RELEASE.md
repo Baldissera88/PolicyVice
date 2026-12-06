@@ -86,5 +86,5 @@ Try these on a Windows PC for the parts the release changes, and at least:
 - [ ] Take a snapshot, compare, and export, including **Export > Device report** (HTML, and PDF when Microsoft Edge is installed).
 - [ ] The MSI: a clean install, an upgrade over the previous release with PolicyVice open, a repair as a standard user (it must not run `taskkill.exe`), and an uninstall. The upgrade closes the running PolicyVice and needs no restart.
 - [ ] The update from the previous release, once published: Settings > Updates > Check now, then Install, with the MSI install and with a copy in a folder. PolicyVice opens again in the new version.
-- [ ] The policies in `policy/` load in the Group Policy editor, and each value in `HKLM\SOFTWARE\Policies\PolicyVice` has its effect: `DisableUpdateCheck`, `DisableUpdateInstall`, `DisableSignIn`, `StaySignedIn`, `ClientId` and `DisableHistory`.
+- [ ] The policies in `policy/` load in the Group Policy editor, and each value in `HKLM\SOFTWARE\Policies\PolicyVice` has its effect: `DisableUpdateCheck`, `DisableUpdateInstall`, `DisableSignIn`, `StaySignedIn`, `ClientId`, `SignInMethod` and `DisableHistory`.
 - [ ] Anything that failed is in the changelog or fixed before the release.

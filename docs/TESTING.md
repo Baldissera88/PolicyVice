@@ -128,6 +128,23 @@ Start without a saved sign-in: delete `account-*.bin` and `IntuneProfiles-*.json
 - [ ] **Settings > Names and sign-in > Forget** removes `IntuneNames-<tenant>.tsv`, `IntuneProfiles-<tenant>.json` and `account-<tenant>.bin`.
 - [ ] A **Client ID** in Settings, and the policy value `ClientId`, change the app that signs in (the policy wins).
 
+### Browser sign-in (2.2.0)
+
+- [ ] On an Entra joined or hybrid joined PC with Microsoft Edge as the default browser, signed in to Windows with a work account: **Sign in** opens Edge and signs in with one click or none (single sign-on). The tab says "Signed in. You can close this tab and go back to PolicyVice." and the PolicyVice window comes to the front. No code is shown.
+- [ ] The sign-in window shows no code and no token anywhere. The address in the browser has `login_hint` with the user name when it is known, and no `prompt`.
+- [ ] With another default browser (Chrome or Firefox): the sign-in works, with the account picker or a password prompt when that browser has no single sign-on.
+- [ ] **Cancel** (the window's Close) while the browser waits: the window closes at once. Then try the sign-in again: it works, so the listener was released.
+- [ ] Press **Cancel** in the Microsoft page: the window says "The sign-in was cancelled in the browser." No account is signed in.
+- [ ] Do nothing for 3 minutes: the window says that no answer came from the browser, and the link **Sign in with a code instead** still works.
+- [ ] **Use another account** shows the account picker, also when the PC would sign in by itself. After it, the header shows the other account.
+- [ ] **Sign in with a code instead** shows a code as before and signs in. **Sign in with the browser instead** goes back.
+- [ ] Set the default browser to a program that cannot open links (or block `localhost` listening with a firewall rule for PolicyVice): the window switches to the code by itself and says why.
+- [ ] A **Client ID** of your own app registration that has no `http://localhost` redirect: the browser shows `AADSTS50011`, PolicyVice waits and then says what is missing. After the redirect address is added, the browser sign-in works.
+- [ ] A user without consent for the four permissions: the window says that an administrator has to consent. A Conditional Access block says so in words. A sign-in that needs multi-factor authentication can be finished in the browser.
+- [ ] **Settings > Names and sign-in > Sign in with** (Browser, A code) is remembered. Reset on that page puts it back to Browser.
+- [ ] A tenant that blocks the device code flow with Conditional Access: the browser sign-in works, and the code sign-in says it was blocked.
+- [ ] With **Stay signed in** on: close and start again. It signs in by itself with the saved sign-in, no browser opens.
+
 ## 11. Intune profiles and the Intune device
 
 Compare with **Devices > (the device) > Device configuration** in the Intune admin center.
@@ -157,23 +174,6 @@ Compare with **Devices > (the device) > Device configuration** in the Intune adm
 - [ ] **Copy for ticket** on a setting (the button, or right-click) puts a short text on the clipboard. Paste it in a mail: it has no tenant ID or device ID, and is short enough to read.
 - [ ] **Export > Copy for ticket (this device)** has the device, the counts, the findings, the failed apps and scripts and the profiles with problems.
 
-### Browser sign-in (2.2.0)
-
-- [ ] On an Entra joined or hybrid joined PC with Microsoft Edge as the default browser, signed in to Windows with a work account: **Sign in** opens Edge and signs in with one click or none (single sign-on). The tab says "Signed in. You can close this tab and go back to PolicyVice." and the PolicyVice window comes to the front. No code is shown.
-- [ ] The sign-in window shows no code and no token anywhere. The address in the browser has `login_hint` with the user name when it is known, and no `prompt`.
-- [ ] With another default browser (Chrome or Firefox): the sign-in works, with the account picker or a password prompt when that browser has no single sign-on.
-- [ ] **Cancel** (the window's Close) while the browser waits: the window closes at once. Then try the sign-in again: it works, so the listener was released.
-- [ ] Press **Cancel** in the Microsoft page: the window says "The sign-in was cancelled in the browser." No account is signed in.
-- [ ] Do nothing for 3 minutes: the window says that no answer came from the browser, and the link **Sign in with a code instead** still works.
-- [ ] **Use another account** shows the account picker, also when the PC would sign in by itself. After it, the header shows the other account.
-- [ ] **Sign in with a code instead** shows a code as before and signs in. **Sign in with the browser instead** goes back.
-- [ ] Set the default browser to a program that cannot open links (or block `localhost` listening with a firewall rule for PolicyVice): the window switches to the code by itself and says why.
-- [ ] A **Client ID** of your own app registration that has no `http://localhost` redirect: the browser shows `AADSTS50011`, PolicyVice waits and then says what is missing. After the redirect address is added, the browser sign-in works.
-- [ ] A user without consent for the four permissions: the window says that an administrator has to consent. A Conditional Access block says so in words. A sign-in that needs multi-factor authentication can be finished in the browser.
-- [ ] **Settings > Names and sign-in > Sign in with** (Browser, A code) is remembered. Reset on that page puts it back to Browser.
-- [ ] A tenant that blocks the device code flow with Conditional Access: the browser sign-in works, and the code sign-in says it was blocked.
-- [ ] With **Stay signed in** on: close and start again. It signs in by itself with the saved sign-in, no browser opens.
-
 ## 14. Administrator policies
 
 Set each value under `HKLM\SOFTWARE\Policies\PolicyVice` (or import the files in `policy/`) and start PolicyVice again.
@@ -195,7 +195,7 @@ Set each value under `HKLM\SOFTWARE\Policies\PolicyVice` (or import the files in
 
 - [ ] With PolicyVice 0.3.x open (also as administrator), install the new `PolicyVice.msi` by double-clicking and with `msiexec /i PolicyVice.msi /qn`. PolicyVice closes, the upgrade finishes without a restart, and **Apps** in Settings lists only the new version.
 - [ ] Your settings under `HKCU\Software\PolicyVice` and your saved names are still there.
-- [ ] A snapshot saved by 0.3.x opens in 2.1.1.
+- [ ] A snapshot saved by 0.3.x opens in 2.3.0.
 
 ## 17. Look and feel
 
