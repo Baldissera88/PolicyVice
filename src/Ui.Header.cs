@@ -68,19 +68,28 @@ namespace PolicyVice
 
         void FitHeader()
         {
-            if (fitting || bMore == null || header.ClientSize.Width <= 0) return;
+            Control host = newLayout ? (Control)pageHead : header;
+            if (fitting || bMore == null || host.ClientSize.Width <= 0) return;
             fitting = true;
             try
             {
-                int titleW = TextRenderer.MeasureText(title.Text, title.Font).Width;
-                int room = header.ClientSize.Width - title.Left - titleW - Dpi.S(28) - toolbar.Padding.Horizontal;
+                int room;
+                if (newLayout) room = pageHead.ClientSize.Width - pageHead.TitleEdge - Dpi.S(16) - toolbar.Padding.Horizontal;
+                else
+                {
+                    int titleW = TextRenderer.MeasureText(title.Text, title.Font).Width;
+                    room = header.ClientSize.Width - title.Left - titleW - Dpi.S(28) - toolbar.Padding.Horizontal;
+                }
                 if (bAccount != null && bAccount.Visible) room -= Taken(bAccount);
+                // The new layout has Settings and Help in the sidebar and LogVice under Vice tools, so those buttons are not in the page head.
+                foreach (FlatButton b in SidebarButtons) b.Visible = !newLayout;
                 List<FlatButton> shown = new List<FlatButton>();
-                foreach (FlatButton b in headerButtons) if (b != bMore) shown.Add(b);
+                foreach (FlatButton b in headerButtons) if (b != bMore && !(newLayout && Array.IndexOf(SidebarButtons, b) >= 0)) shown.Add(b);
                 int[] widths = new int[shown.Count];
                 for (int i = 0; i < widths.Length; i++) widths[i] = Taken(shown[i]);
-                int[] order = new int[foldOrder.Length];
-                for (int i = 0; i < order.Length; i++) order[i] = shown.IndexOf(foldOrder[i]);
+                List<int> orderList = new List<int>();
+                foreach (FlatButton f in foldOrder) { int at = shown.IndexOf(f); if (at >= 0) orderList.Add(at); }
+                int[] order = orderList.ToArray();
                 bool[] hidden = NarrowFit.Hidden(widths, order, Taken(bMore), room);
                 bool any = false;
                 foreach (bool h in hidden) any |= h;
@@ -100,8 +109,18 @@ namespace PolicyVice
         void PlaceToolbar()
         {
             int w = toolbar.PreferredSize.Width;
+            if (newLayout)
+            {
+                // The buttons are centred in the page head. The toolbar has some padding above them.
+                toolbar.Location = new Point(Math.Max(0, pageHead.ClientSize.Width - w - Dpi.S(14)), Math.Max(0, (pageHead.Height - Dpi.S(32)) / 2 - toolbar.Padding.Top));
+                pageHead.ButtonsLeft = toolbar.Left;
+                return;
+            }
             toolbar.Location = new Point(Math.Max(0, header.ClientSize.Width - w - Dpi.S(8)), Dpi.S(4));
         }
+
+        // The buttons that the sidebar replaces in the new layout.
+        FlatButton[] SidebarButtons { get { return new FlatButton[] { bSettings, bHelp, bLogVice }; } }
 
         // The second row: where you are, the facts of the device as chips, and the search field at the right end.
         void LayoutRow2()
@@ -131,7 +150,7 @@ namespace PolicyVice
         void UpdateCrumb()
         {
             if (tabs == null || tabIds.Count == 0) return;
-            string root = tabTitles[Math.Max(0, Math.Min(tabTitles.Count - 1, tabs.Selected))];
+            string root = reportsShown ? "Reports" : tabTitles[Math.Max(0, Math.Min(tabTitles.Count - 1, tabs.Selected))];
             string item = null;
             switch (CurrentTab)
             {
@@ -142,9 +161,11 @@ namespace PolicyVice
                 case IdProfiles: item = profiles.Current == null ? null : profiles.Current.Name; break;
                 case IdDevices: item = devices.Current == null ? null : devices.Current.DeviceName; break;
             }
-            if (string.IsNullOrEmpty(item)) crumb.ShowPage(root);
+            crumbItem = string.IsNullOrEmpty(item) || reportsShown ? null : item;
+            if (crumbItem == null) crumb.ShowPage(root);
             else crumb.ShowTrail(root, item);
             LayoutRow2();
+            SyncShell();
         }
 
         // The facts of the device as chips: name, join type, tenant, account, last sync and Windows.
@@ -182,6 +203,7 @@ namespace PolicyVice
             foreach (FlatButton b in foldOrder)
             {
                 if (b.Visible) continue;
+                if (newLayout && Array.IndexOf(SidebarButtons, b) >= 0) continue;
                 FlatButton button = b;
                 string text = string.IsNullOrEmpty(b.Text) ? tips.GetToolTip(b) : b.Text;
                 if (button == bWatch) text = watcher != null ? "Stop watching" : "Watch";

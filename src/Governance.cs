@@ -18,6 +18,8 @@ namespace PolicyVice
         public const string ClientId = "ClientId";
         public const string DisableHistory = "DisableHistory";
         public const string SignInMethod = "SignInMethod";
+        public const string DisableUsageData = "DisableUsageData";
+        public const string Layout = "Layout";
 
         // Reads a policy value of this PC as the registry holds it, or null when it is not set. Replaced in the tests.
         public static Func<string, object> Read = ReadValue;
@@ -57,6 +59,23 @@ namespace PolicyVice
         public static bool UpdateInstallOff { get { return UpdateCheckOff || Flag(DisableUpdateInstall); } }
         public static bool SignInOff { get { return Flag(DisableSignIn); } }
         public static bool HistoryOff { get { return Flag(DisableHistory); } }
+        // True when the policy turns usage data off for everyone. No policy turns it on.
+        public static bool UsageDataOff { get { return Flag(DisableUsageData); } }
+
+        // Classic or New when the policy Layout says so, or null. It fixes the layout and takes the place of every switch.
+        public static string PolicyLayout
+        {
+            get
+            {
+                object v;
+                try { v = Read(Layout); }
+                catch (Exception) { return null; }
+                string s = Convert.ToString(v, CultureInfo.InvariantCulture);
+                if (string.Equals(s, "Classic", StringComparison.OrdinalIgnoreCase)) return "Classic";
+                if (string.Equals(s, "New", StringComparison.OrdinalIgnoreCase)) return "New";
+                return null;
+            }
+        }
 
         // True when the policy forbids keeping the sign-in on the PC: StaySignedIn is set to 0.
         public static bool StayForbidden
@@ -132,6 +151,8 @@ namespace PolicyVice
             if (PolicyMethod != null) l.Add("The sign-in uses " + (PolicyMethod == SignInMethods.Browser ? "the browser" : "a code") + " (" + SignInMethod + ").");
             else if (MethodInvalid) l.Add(SignInMethod + " is set but is not Browser or DeviceCode, so it is ignored.");
             if (HistoryOff) l.Add("History of reads is turned off (" + DisableHistory + ").");
+            if (UsageDataOff) l.Add("Usage data is turned off (" + DisableUsageData + ").");
+            if (PolicyLayout != null) l.Add("The layout is fixed to " + PolicyLayout + " (" + Layout + ").");
             return l;
         }
     }

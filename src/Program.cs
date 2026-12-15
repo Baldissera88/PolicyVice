@@ -212,37 +212,22 @@ namespace PolicyVice
             // "Since last time" compares with the last read saved before this moment.
             History.SessionStartUtc = DateTime.UtcNow;
             foreach (string a in args) if (string.Equals(a, "--timing", StringComparison.OrdinalIgnoreCase)) { StartTiming.Begin(); break; }
-            // --theme <name> sets the theme for this run only. --shot, --page, --size, --select and --tab are for screenshots.
+            // --theme <name> sets the theme for this run only. --shot, --page, --size, --select and --tab are for screenshots. --layout,
+            // --fold, --range and --scale belong to the window too. They are taken out here, so "PolicyVice.exe --layout new" opens the
+            // window and "PolicyVice.exe /snapshot <file>" stays a command line run.
             {
-                List<string> rest = new List<string>();
-                for (int i = 0; i < args.Length; i++)
-                {
-                    string low = args[i].ToLowerInvariant();
-                    if ((low == "--theme" || low == "/theme") && i + 1 < args.Length)
-                    {
-                        string want = args[++i];
-                        if (Palettes.Find(want) != null || string.Equals(want, "system", StringComparison.OrdinalIgnoreCase)) ThemeOverride = want;
-                    }
-                    else if (low == "--shot" && i + 1 < args.Length) Start.Shot = args[++i];
-                    else if (low == "--page" && i + 1 < args.Length) Start.Page = args[++i];
-                    else if (low == "--timing") { }
-                    else if (low == "--signedout") Start.SignedOut = true;
-                    else if (low == "--select" && i + 1 < args.Length) Start.Select = args[++i];
-                    else if (low == "--tab" && i + 1 < args.Length)
-                    {
-                        string t = args[++i];
-                        if (!int.TryParse(t, out Start.Tab)) Start.TabName = t;
-                    }
-                    else if (low == "--size" && i + 1 < args.Length)
-                    {
-                        string[] wh = args[++i].ToLowerInvariant().Split('x');
-                        int w, h;
-                        if (wh.Length == 2 && int.TryParse(wh[0], out w) && int.TryParse(wh[1], out h)) Start.Size = new System.Drawing.Size(w, h);
-                    }
-                    else if (StartExtras.Take(args, ref i)) { }
-                    else rest.Add(args[i]);
-                }
-                args = rest.ToArray();
+                StartArgs a = StartArgs.Parse(args);
+                StartExtras.Current = a;
+                if (a.Theme != null) ThemeOverride = a.Theme;
+                Start.Shot = a.Shot;
+                Start.Page = a.Page;
+                Start.Select = a.Select;
+                Start.TabName = a.TabName;
+                Start.Tab = a.Tab;
+                Start.SignedOut = a.SignedOut;
+                if (a.Offline && a.Shot != null) Connections.Simulate = true;
+                if (a.Width > 0 && a.Height > 0) Start.Size = new System.Drawing.Size(a.Width, a.Height);
+                args = a.Rest;
             }
             // /computer <name> alone opens the window on that PC. With /snapshot, /report or /csv it stays on the command line.
             {
@@ -282,7 +267,7 @@ namespace PolicyVice
                 Application.Run(new UpdateWindow(job));
                 return job.Result;
             }
-            if (args.Length > 0 && (args[0].StartsWith("/") || args[0].StartsWith("-")) && !IsDemo(args[0]))
+            if (StartRoute.IsCommandLine(args))
             {
                 try { AttachConsole(-1); } catch (Exception) { }
                 Console.WriteLine();
@@ -310,6 +295,7 @@ namespace PolicyVice
             }
             catch (Exception) { }
             Fonts.Init();
+            if (Start.Shot != null && StartExtras.Current.Scale != null) ShotScale.Apply(StartExtras.Current.Scale);
             try { Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException); } catch (Exception) { }
             Application.ThreadException += delegate (object sender, System.Threading.ThreadExceptionEventArgs e)
             {
@@ -325,6 +311,8 @@ namespace PolicyVice
                 if (IsDemo(a)) demo = true;
                 else if (a.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) open = a;
             }
+            ShownPath.Self = Location;
+            ShownPath.Pretend = demo || Start.Shot != null;
             using (MainForm f = new MainForm(open, demo))
             {
                 Application.Run(f);
@@ -334,7 +322,7 @@ namespace PolicyVice
 
         static bool IsDemo(string a)
         {
-            return string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase) || string.Equals(a, "/demo", StringComparison.OrdinalIgnoreCase);
+            return StartRoute.IsDemo(a);
         }
     }
 
@@ -356,6 +344,9 @@ namespace PolicyVice
             new string[] { "--demo", "Open the window with sample data" },
             new string[] { "--timing", "Write how long each step of the start took to %TEMP%\\PolicyVice-start.txt" },
             new string[] { "--theme <name>", "Use a theme for this run: System, Light, Dark, Vice, Terminal, Amber or Synthwave" },
+            new string[] { "--layout <name>", "Use the classic or the new layout for this run. A policy can fix the layout" },
+            new string[] { "--fold", "Start the new layout with the sidebar folded to icons" },
+            new string[] { "--range <id>", "The time range of the new layout for this run: 24h, 3d, 7d, 30d or 90d" },
         };
 
         public static void Usage()
@@ -437,7 +428,7 @@ namespace PolicyVice
                 Console.WriteLine(s.Computer + ": " + s.CountLayer(Layers.Mdm) + " MDM settings, " + s.CountSource(Sources.GroupPolicy) + " Group Policy values, " +
                     conflicts + " conflicts, " + errors + " with errors, " + orphans + " orphans, " + unmanaged + " unmanaged");
                 if (computer == null && !s.Elevated) Console.WriteLine("Not run as administrator: some keys and Resultant Set of Policy may be missing.");
-                return conflicts + errors + orphans + unmanaged > 0 ? 2 : 0;
+                return StartRoute.ExitCode(conflicts, errors, orphans, unmanaged);
             }
             catch (Exception ex)
             {

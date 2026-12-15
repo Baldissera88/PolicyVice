@@ -125,11 +125,12 @@ namespace PolicyVice
             Controls.Add(remoteBar);
             Controls.Add(header);
             Controls.Add(statusBar);
+            BuildShell();
             theme = Theme.Named(Program.ThemeOverride ?? Theme.SavedName());
             ApplyTheme();
             UpdateAccountButton();
             WireOffline();
-            tabs.SelectedChanged += Safe.Wrap(delegate { ShowView(); });
+            tabs.SelectedChanged += Safe.Wrap(delegate { reportsShown = false; settingsShown = false; ShowView(); });
             if (!Prefs.GetBool("OpenOnOverview", true) && Program.Start.Shot == null) tabs.Selected = TabSettings;
             ShowView();
             Shown += Safe.Wrap(delegate
@@ -232,14 +233,14 @@ namespace PolicyVice
             chips.Height = Dpi.S(78);
             chips.Padding = new Padding(Dpi.S(18), Dpi.S(8), Dpi.S(18), Dpi.S(8));
             chips.WrapContents = false;
-            cEnroll = Chip("Enrollments", 0, delegate { tabs.Selected = TabEnroll; });
+            cEnroll = Chip("Enrollments", 0, delegate { SelectTab(IdEnroll); });
             cMdm = Chip("MDM settings", 0, delegate { QuickFilter(null, Layers.Mdm, null); });
             cGpo = Chip("Group Policy values", 0, delegate { QuickFilter(null, null, Sources.GroupPolicy); });
             cConflict = Chip("Conflicts", 2, delegate { QuickFilter(FindingKinds.Conflict, null, null); });
             cError = Chip("Settings with errors", 2, delegate { QuickFilter(FindingKinds.Error, null, null); });
             cOrphan = Chip("Orphans", 1, delegate { QuickFilter(FindingKinds.Orphan, null, null); });
             cUnmanaged = Chip("Unmanaged values", 1, delegate { QuickFilter(FindingKinds.Unmanaged, null, null); });
-            cFailed = Chip("Failed apps and scripts", 2, delegate { FilterIme(!(imeFailedOnly && tabs.Selected == TabIntune)); tabs.Selected = TabIntune; });
+            cFailed = Chip("Failed apps and scripts", 2, delegate { FilterIme(!(imeFailedOnly && tabs.Selected == TabIntune)); SelectTab(IdIntune); });
             Tip(cFailed, "Win32 apps, scripts and remediations that failed on this device");
             Tip(cOrphan, "MDM values that no provider sent any more");
             Tip(cUnmanaged, "Policy registry values that no GPO and no MDM setting claims, often tattooed");
@@ -319,12 +320,39 @@ namespace PolicyVice
 
         string CurrentTab
         {
-            get { return tabs.Selected >= 0 && tabs.Selected < tabIds.Count ? tabIds[tabs.Selected] : IdOverview; }
+            get
+            {
+                if (settingsShown) return ShellTabs.AppSettings;
+                if (reportsShown) return ShellTabs.Reports;
+                return tabs.Selected >= 0 && tabs.Selected < tabIds.Count ? tabIds[tabs.Selected] : IdOverview;
+            }
         }
 
+        // Shows a tab, or the Reports page of the new layout. Reports is not a tab of the classic layout, so it opens Overview there.
         void SelectTab(string id)
         {
-            tabs.Selected = TabAt(id);
+            if (id == ShellTabs.Reports && newLayout)
+            {
+                if (reportsShown) return;
+                reportsShown = true;
+                settingsShown = false;
+                ShowView();
+                return;
+            }
+            if (id == ShellTabs.AppSettings && newLayout)
+            {
+                if (settingsShown) return;
+                settingsShown = true;
+                reportsShown = false;
+                ShowView();
+                return;
+            }
+            if (id == ShellTabs.Reports || id == ShellTabs.AppSettings) id = IdOverview;
+            bool was = reportsShown || settingsShown;
+            reportsShown = false;
+            settingsShown = false;
+            if (tabs.Selected == TabAt(id)) { if (was) ShowView(); }
+            else tabs.Selected = TabAt(id);
         }
 
         void SetView(string id, Control v)
@@ -813,6 +841,7 @@ namespace PolicyVice
                 return;
             }
             if (remote != null) { ReadRemoteAgain(false); return; }
+            if (!fromWatch && !demo) Usage.Count("read_local");
             busy = true;
             bRefresh.Enabled = false;
             busyBar.Running = true;
@@ -905,6 +934,7 @@ namespace PolicyVice
                 if (watcher != null) ToggleWatch();
                 if (busy) pending = pendingWatch = false;
                 snapFile = path;
+                Usage.Count("snapshot_open");
                 Bind(s);
             }
             catch (Exception ex)
@@ -942,7 +972,7 @@ namespace PolicyVice
             foreach (Control c in chips.Controls) c.Invalidate();
             BindProfiles();
             BindSettings();
-            events.SetRows(new List<MdmError>(s.Errors));
+            BindEvents();
             // The enrollments of this device first, then the ones Windows keeps for itself, marked "Windows internal".
             List<Enrollment> allEnroll = new List<Enrollment>(s.Enrollments);
             if (s.InternalEnrollments != null) allEnroll.AddRange(s.InternalEnrollments);
@@ -957,8 +987,7 @@ namespace PolicyVice
                 den.Add(r);
             }
             denied.SetRows(den);
-            tabs.SetText(TabEvents, "MDM events (" + s.Errors.Count + ")");
-            tabs.SetText(TabDenied, "Access denied (" + s.AccessDenied.Count + ")");
+            TabText(TabDenied, "Access denied (" + s.AccessDenied.Count + ")");
             BindChanges();
             UpdateAccountButton();
             UpdateFacts();
@@ -988,7 +1017,7 @@ namespace PolicyVice
             cMdm.Selected = finding == null && layer == Layers.Mdm && source == null;
             cGpo.Selected = finding == null && source == Sources.GroupPolicy && layer == null;
             foreach (Control c in chips.Controls) c.Invalidate();
-            tabs.Selected = TabSettings;
+            SelectTab(IdSettings);
             BindSettings();
         }
 
@@ -1020,8 +1049,25 @@ namespace PolicyVice
             }
             settings.SetRows(list);
             string filter = findingFilter != null ? findingFilter.ToLowerInvariant() + " " : "";
-            tabs.SetText(TabSettings, list.Count == snap.Settings.Count ? "Settings (" + list.Count + ")" : "Settings (" + list.Count + " of " + snap.Settings.Count + ")");
+            TabText(TabSettings, list.Count == snap.Settings.Count ? "Settings (" + list.Count + ")" : "Settings (" + list.Count + " of " + snap.Settings.Count + ")");
             if (findingFilter != null) Status(list.Count + " " + filter + "settings shown.");
+        }
+
+        // The MDM events. In the new layout only the ones inside the time range show, and the tab says "n of m".
+        void BindEvents()
+        {
+            if (snap == null) return;
+            List<MdmError> rows = new List<MdmError>(snap.Errors);
+            if (newLayout)
+            {
+                DateTime now = DateTime.UtcNow;
+                rows = rows.FindAll(delegate (MdmError e) { return view.Range.Contains(e.Time.ToUniversalTime(), now); });
+            }
+            events.SetRows(rows);
+            events.EmptyText = rows.Count == 0 && snap.Errors.Count > 0
+                ? "No MDM errors or warnings inside " + view.Range.Label.ToLowerInvariant() + ". Pick a longer time range."
+                : "No MDM errors or warnings in the DeviceManagement Admin event log for the days read.";
+            TabText(TabEvents, rows.Count == snap.Errors.Count ? "MDM events (" + rows.Count + ")" : "MDM events (" + rows.Count + " of " + snap.Errors.Count + ")");
         }
 
         void BindKinds(Snapshot s)
@@ -1092,7 +1138,7 @@ namespace PolicyVice
                 : "No apps or scripts match the filter.";
             ime.SetRows(list);
             int total = snap.Intune.Count;
-            tabs.SetText(TabIntune, list.Count == total ? "Intune apps and scripts (" + total + ")" : "Intune apps and scripts (" + list.Count + " of " + total + ")");
+            TabText(TabIntune, list.Count == total ? "Intune apps and scripts (" + total + ")" : "Intune apps and scripts (" + list.Count + " of " + total + ")");
             ShowIme(ime.Current);
         }
 
@@ -1126,12 +1172,17 @@ namespace PolicyVice
 
         void ShowView()
         {
-            for (int i = 0; i < views.Count; i++) views[i].Visible = i == tabs.Selected;
-            views[tabs.Selected].BringToFront();
+            bool overlay = reportsShown || settingsShown;
+            for (int i = 0; i < views.Count; i++) views[i].Visible = !overlay && i == tabs.Selected;
+            if (reportsPage != null) reportsPage.Visible = reportsShown;
+            ShowSettingsHost();
+            if (reportsShown) reportsPage.BringToFront();
+            else if (!settingsShown) views[tabs.Selected].BringToFront();
             // The Overview has its own key figures, so the counts above the tabs are for the other pages.
-            chips.Visible = tabs.Selected != TabOverview && CurrentTab != IdDevices;
-            if (tabs.Selected == TabOverview) RefreshOverview();
+            chips.Visible = ChipsShown();
+            if (!overlay && tabs.Selected == TabOverview) RefreshOverview();
             if (CurrentTab == IdDevices) EnsureDevices();
+            SyncShell();
             Visited();
         }
 
@@ -1174,6 +1225,7 @@ namespace PolicyVice
                 watcher = new PolicyWatcher();
                 return;
             }
+            Usage.Count("watch");
             watcher = new PolicyWatcher();
             watcher.Changed += delegate
             {
@@ -1210,24 +1262,31 @@ namespace PolicyVice
                 changesTitle.Text = comparisonTitle + " · " + comparison.Count + " differences";
                 changes.SetRows(new List<Change>(comparison));
                 bWatchLog.Visible = true;
-                tabs.SetText(TabChanges, "Changes (" + comparison.Count + ")");
+                TabText(TabChanges, "Changes (" + comparison.Count + ")");
             }
             else
             {
                 changesTitle.Text = watcher != null ? "Watch log · " + watchLog.Count + " changes so far" : watchLog.Count > 0 ? "Watch log · " + watchLog.Count + " changes" : "Watch log";
-                changes.SetRows(new List<Change>(watchLog));
+                List<Change> shown = new List<Change>(watchLog);
+                if (newLayout)
+                {
+                    DateTime now = DateTime.UtcNow;
+                    shown = shown.FindAll(delegate (Change c) { return view.Range.Contains(c.Time.ToUniversalTime(), now); });
+                }
+                changes.SetRows(shown);
                 bWatchLog.Visible = false;
-                tabs.SetText(TabChanges, watchLog.Count > 0 ? "Changes (" + watchLog.Count + ")" : "Changes");
+                TabText(TabChanges, watchLog.Count > 0 ? (shown.Count == watchLog.Count ? "Changes (" + watchLog.Count + ")" : "Changes (" + shown.Count + " of " + watchLog.Count + ")") : "Changes");
             }
             ShowChange(changes.Current);
         }
 
         void CompareWith(Snapshot a, string titleA, Snapshot b, string titleB)
         {
+            Usage.Count("compare");
             comparison = Differ.Compare(a, b);
             comparisonTitle = titleA + " → " + titleB;
             BindChanges();
-            tabs.Selected = TabChanges;
+            SelectTab(IdChanges);
             Status(comparison.Count + " differences.");
         }
 
@@ -1345,14 +1404,9 @@ namespace PolicyVice
             Item(m, "Device report (HTML and PDF)…", delegate { ExportDeviceReport(); }).Enabled = snap != null;
             Item(m, "HTML report…  (Ctrl+E)", delegate { ExportHtml(); }).Enabled = snap != null;
             Item(m, "Copy for ticket (this device)", delegate { CopyTicketForDevice(); }).Enabled = snap != null;
-            Item(m, "CSV of all settings…", delegate
-            {
-                if (snap == null) return;
-                string p = SaveDialog("CSV file|*.csv", FileName("csv"));
-                if (p == null) return;
-                try { Report.Csv(snap, p); Status("Saved " + Path.GetFileName(p)); }
-                catch (Exception ex) { Fail(ex); }
-            }).Enabled = snap != null;
+            Item(m, "CSV of all settings…", delegate { ExportCsv(); }).Enabled = snap != null;
+            Menus.Separator(m);
+            Item(m, "Collect diagnostics…", delegate { RunCollectDiagnostics(); });
             return m;
         }
 
@@ -1407,6 +1461,7 @@ namespace PolicyVice
                 return;
             }
             syncing = true;
+            Usage.Count("sync");
             bSync.Enabled = false;
             bSync.Text = "Syncing";
             busyBar.Running = true;
@@ -1451,6 +1506,8 @@ namespace PolicyVice
 
         void OpenSettings()
         {
+            if (newLayout) { ShowSettingsPage(null); return; }
+            string layoutBefore = Prefs.Get(LayoutChoice.PrefKey, null);
             using (SettingsDialog d = new SettingsDialog(theme, snap != null && !demo ? snap.Device.Get("Tenant ID") : null))
             {
                 d.ThemeChanged += delegate
@@ -1466,6 +1523,7 @@ namespace PolicyVice
                 bNames.Visible = !Governance.SignInOff;
                 UpdateAccountButton();
             }
+            FollowSavedLayout(layoutBefore);
         }
 
         void SaveSnapshot()
@@ -1476,6 +1534,7 @@ namespace PolicyVice
             try
             {
                 snap.Save(p);
+                Usage.Count("snapshot_save");
                 Prefs.Set("SnapshotFolder", Path.GetDirectoryName(p));
                 Status("Saved snapshot " + Path.GetFileName(p));
             }
@@ -1490,6 +1549,7 @@ namespace PolicyVice
             try
             {
                 File.WriteAllText(p, Report.Html(snap), new UTF8Encoding(false));
+                Usage.Count("export_report");
                 OpenFile(p);
                 Status("Saved report " + Path.GetFileName(p));
             }
@@ -1560,6 +1620,8 @@ namespace PolicyVice
         {
             try
             {
+                if (ShellKeys.IsPalette((int)keyData)) { OpenPalette(); return true; }
+                if (newLayout && NewLayoutKey(keyData)) return true;
                 switch (keyData)
                 {
                     case Keys.F5: Reload(false); return true;
@@ -1577,8 +1639,7 @@ namespace PolicyVice
                     case Keys.Control | Keys.D0: PickTab(9); return true;
                     case Keys.Alt | Keys.Left: GoBack(); return true;
                     case Keys.Alt | Keys.Right: GoForward(); return true;
-                    case Keys.Control | Keys.F: tabs.Selected = TabSettings; search.Focus(); search.SelectAll(); return true;
-                    case Keys.Control | Keys.K: OpenPalette(); return true;
+                    case Keys.Control | Keys.F: SelectTab(IdSettings); search.Focus(); search.SelectAll(); return true;
                     case Keys.Control | Keys.S: SaveSnapshot(); return true;
                     case Keys.Control | Keys.E: ExportHtml(); return true;
                     case Keys.Escape:
@@ -1596,7 +1657,7 @@ namespace PolicyVice
 
         void PickTab(int i)
         {
-            if (i >= 0 && i < tabIds.Count) tabs.Selected = i;
+            if (i >= 0 && i < tabIds.Count) SelectTab(tabIds[i]);
         }
 
         void LoadBounds()

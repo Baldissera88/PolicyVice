@@ -196,6 +196,7 @@ namespace PolicyVice
         {
             if (devicesStarted) { BindDevices(); return; }
             devicesStarted = true;
+            Usage.Count("devices_open");
             if (demo)
             {
                 // The demo shows the sign-in card when it starts signed out.
@@ -371,7 +372,7 @@ namespace PolicyVice
             devices.SetRows(list);
             string tab = "Devices";
             if (deviceAll.Count > 0) tab += list.Count == deviceAll.Count || deviceFound != null ? " (" + list.Count + ")" : " (" + list.Count + " of " + deviceAll.Count + ")";
-            tabs.SetText(TabDevices, tab);
+            TabText(TabDevices, tab);
             string read = deviceReadUtc == DateTime.MinValue ? "" : "Read " + Times.Local(deviceReadUtc) + ", " + deviceAll.Count + (deviceAll.Count == 1 ? " device" : " devices");
             if (deviceReadUtc != DateTime.MinValue && !signed) read += ". Saved list: sign in to read it again";
             else if (deviceTruncated) read += ". " + (deviceListNote ?? "The list is not complete");

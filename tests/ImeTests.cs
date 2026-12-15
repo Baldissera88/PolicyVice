@@ -521,6 +521,13 @@ namespace PolicyVice.Tests
             Check(ImeCollector.AppStatus(null, null, null, 1000, 0, out f) == "Installed" && !f, "enforcement only");
             Check(ImeCollector.AppStatus(null, null, null, null, 0, out f) == "Unknown" && !f, "nothing known");
             Check(ImeCollector.AppStatus(1010, 2, 2, 5000, 1, out f) == "Not applicable" && !f, "assignment filter not met");
+            Check(ImeCollector.AppStatus(0, 2, 2, 1014, 0, out f) == ImeCollector.Replaced && !f, "replaced: superseding app already there (1014)");
+            Check(ImeCollector.AppStatus(0, 2, 2, 1016, 0, out f) == ImeCollector.Replaced && !f, "replaced: removed by supersedence (1016)");
+            Check(ImeCollector.AppStatus(0, 2, 2, 6011, 0, out f) == ImeCollector.Replaced && !f, "replaced: 6011");
+            Check(ImeCollector.AppStatus(null, null, null, 1016, 0, out f) == ImeCollector.Replaced && !f, "replaced: by enforcement state alone");
+            Check(ImeCollector.AppStatus(0, 2, 2, 6009, 0, out f) != ImeCollector.Replaced, "6009 stays what it was");
+            Check(ImeCollector.EnforcementName(1016).Length > 0 && ImeCollector.EnforcementName(987654) == "987654", "enforcement names, an unknown number as it is");
+            Check(ImeCollector.ApplicabilityName(0).Length > 0 && ImeCollector.ApplicabilityName(987654) == "987654", "applicability names, an unknown number as it is");
             Check(ImeCollector.ScriptStatus("Success", 0, out f) == "Succeeded" && !f, "script success");
             Check(ImeCollector.ScriptStatus("Success", 5, out f) == "Failed" && f, "script success with error code");
             Check(ImeCollector.ScriptStatus("TimedOut", 0, out f) == "Timed out" && !f, "other script result kept");
@@ -535,6 +542,10 @@ namespace PolicyVice.Tests
             Check(ImeTime.Parse("2026-10-01T04:38:27+02:00") == want, "ISO with offset");
             Check(ImeTime.Parse("2026-10-01 02:38:27") == want, "ISO without zone is UTC");
             Check(ImeTime.Parse("01.10.2026 02:38:27") == want, "dotted day first");
+            Check(ImeTime.Parse("01.10.2026 02.38.27") == want, "dotted day first with dotted time (Danish)");
+            Check(ImeTime.Parse("1.10.2026 2.38") == new DateTime(2026, 10, 1, 2, 38, 0, DateTimeKind.Utc), "dotted day first with dotted time, no seconds");
+            Check(ImeTime.Parse("01-10-2026 02:38:27") == want, "dashed day first");
+            Check(ImeTime.Parse("01-10-2026 02.38.27") == want, "dashed day first with dotted time");
             Check(ImeTime.Parse("25/10/2026 02:38:27") == new DateTime(2026, 10, 25, 2, 38, 27, DateTimeKind.Utc), "day first when month first is impossible");
             Check(ImeTime.Parse(want.ToFileTimeUtc().ToString()) == want, "file time number");
             Check(ImeTime.Parse(want.Ticks.ToString()) == want, "ticks number");
@@ -614,6 +625,12 @@ namespace PolicyVice.Tests
             Check(ImeLog.ReadNames(null).Count == 0 && ImeLog.ReadNames(Path.Combine(dir, "missing.log")).Count == 0 && ImeLog.ReadNames(Path.GetTempPath()).Count == 0, "missing file or folder path");
             Check(ImeLog.FillNames(null, "x") == 0 && ImeLog.FillNames(new List<ImeItem>(), (string)null) == 0 && ImeLog.FillNamesFromFolder(items, null) == 0, "null arguments");
             Check(ImeLog.ParseNames(null).Count == 0 && ImeLog.ParseNames("Get policies = [" + new string('[', 5000)).Count == 0, "bad text");
+            // The same marker many times in one message, and in several messages: every name is found.
+            StringBuilder rep = new StringBuilder("<![LOG[");
+            for (int i = 0; i < 3; i++) rep.Append("Get policies = [{\"Id\":\"11111111-1111-1111-1111-11111111111" + i + "\",\"Name\":\"App" + i + "\"}] ");
+            rep.Append("]LOG]!><time=\"10:00:00.0000000\" date=\"10-1-2026\">\r\n<![LOG[Get policies = [{\"Id\":\"22222222-2222-2222-2222-222222222222\",\"Name\":\"Later\"}]]LOG]!><time=\"10:00:01.0000000\" date=\"10-1-2026\">\r\n");
+            Dictionary<string, string> many = ImeLog.ParseNames(rep.ToString());
+            Check(many.Count == 4 && many["22222222-2222-2222-2222-222222222222"] == "Later" && many["11111111-1111-1111-1111-111111111112"] == "App2", "markers repeated in one message and in the next");
         }
 
         static void Snapshot()

@@ -89,11 +89,77 @@ namespace PolicyVice
         }
     }
 
+    // The value of a setting in words, as the changed list and the import show it.
+    public static class SettingValues
+    {
+        // A saved value, or the default when nothing is saved.
+        public static string Text(string key, string value, string fallback)
+        {
+            string v = value ?? fallback;
+            if (v == null) return "";
+            string t = v.Trim();
+            int n;
+            bool num = int.TryParse(t, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out n);
+            switch (key)
+            {
+                case "EventDays":
+                    return num ? n + (n == 1 ? " day" : " days") : t;
+                case LayoutChoice.PrefKey:
+                    return string.Equals(t, LayoutChoice.New, StringComparison.OrdinalIgnoreCase) ? "New" : "Classic";
+                case "TimeRange":
+                    int at = Array.IndexOf(SettingsCatalog.RangeIds, t.ToLowerInvariant());
+                    return at >= 0 ? SettingsCatalog.RangeLabels[at] : t;
+                case "SignInMethod":
+                    return string.Equals(t, "DeviceCode", StringComparison.OrdinalIgnoreCase) ? "A code" : "Browser";
+                case "LogVicePath":
+                    return t.Length == 0 ? "Found by PolicyVice" : t;
+            }
+            if (fallback == "1" || fallback == "0")
+            {
+                bool on = t == "1" || string.Equals(t, "true", StringComparison.OrdinalIgnoreCase);
+                return on ? "On" : "Off";
+            }
+            return t;
+        }
+
+        // What a setting is now: each of its values that is saved, in words.
+        public static string Now(SettingDef d, ISettingStore s)
+        {
+            return Join(d, s, false);
+        }
+
+        public static string Default(SettingDef d)
+        {
+            return Join(d, null, true);
+        }
+
+        static string Join(SettingDef d, ISettingStore s, bool defaults)
+        {
+            if (d == null || !d.Resettable) return "";
+            List<string> parts = new List<string>();
+            for (int i = 0; i < d.Keys.Length; i++)
+            {
+                string saved = defaults || s == null ? null : s.Get(d.Keys[i]);
+                if (d.Keys.Length > 1 && !defaults && saved == null) continue;
+                string t = Text(d.Keys[i], saved, d.Defaults[i]);
+                parts.Add(d.Keys.Length > 1 ? d.Keys[i] + ": " + t : t);
+            }
+            if (parts.Count == 0) return Join(d, null, true);
+            return string.Join("; ", parts.ToArray());
+        }
+    }
+
     // The subjects of the Settings window and every setting on them, in the order they are shown.
     public static class SettingsCatalog
     {
-        public const string General = "general", Reading = "reading", Names = "names", Updates = "updates", LogVice = "logvice",
+        public const string General = "general", Appearance = "appearance", Reading = "reading", Names = "names", Updates = "updates", LogVice = "logvice",
             Data = "data", Needs = "needs";
+
+        // The time ranges of the new layout, with the words Settings shows. DefaultRange is 7d.
+        public const string DefaultRange = "7d";
+        public static readonly string[] RangeIds = { "24h", "3d", "7d", "30d", "90d" };
+        public static readonly string[] RangeLabels = { "Last 24 hours", "Last 3 days", "Last 7 days", "Last 30 days", "Last 90 days" };
+        public static readonly string[] RangeShort = { "24 h", "3 d", "7 d", "30 d", "90 d" };
 
         // The subject Settings opened on last.
         public const string LastPagePref = "SettingsPage";
@@ -101,10 +167,11 @@ namespace PolicyVice
         public static readonly SettingPage[] Pages =
         {
             P(General, "General", "The theme and where PolicyVice opens."),
+            P(Appearance, "Appearance", "The layout of the window, the time range pages start with, and the sidebar."),
             P(Reading, "Reading", "How much of the MDM event log PolicyVice reads, and what Watch does after a sync."),
             P(Names, "Names and sign-in", "The sign-in to Intune: names of apps and scripts, the profiles that set each setting and the device in Intune."),
             P(Updates, "Updates", "The version you have and the newest on GitHub."),
-            P(LogVice, "LogVice", "Where LogVice is, for the Open in LogVice buttons."),
+            P(LogVice, "Vice tools", "LogVice and TrackVice: where they are, and the Open in buttons."),
             P(Data, "Data and privacy", "What PolicyVice keeps on this PC and what it sends."),
             P(Needs, "What you need", "The rights PolicyVice uses, and what each is used for."),
         };
@@ -115,6 +182,15 @@ namespace PolicyVice
                 "Vice is the default. System follows the Windows app mode. Terminal and Amber have square corners and show numbers in a monospace font. The same themes as LogVice, PxeVice and TrackVice.",
                 "appearance colour color dark light vice terminal amber synthwave", "Theme", Palettes.Default),
             D("openoverview", General, "Open on the Overview", "PolicyVice opens on the Overview. Turn it off to open on the Settings tab.", null, "start open first tab home", "OpenOnOverview", "1"),
+
+            D("layout", Appearance, "Use the new layout", "The new layout has a sidebar and one time range for every page. The classic layout is the one PolicyVice has always had.",
+                "You can switch back at any time. Nothing is lost or read again. Administrators can fix the choice for everyone with the value Layout (Classic or New) under HKLM\\SOFTWARE\\Policies\\PolicyVice.",
+                "new layout classic sidebar redesign try new ui back to classic policy layout", LayoutChoice.PrefKey, LayoutChoice.Classic),
+            D("timerange", Appearance, "Start with time range", "The range the pages of the new layout start with. You can change it at the top of a page.",
+                "A change at the top of a page is for this run only. This is the range PolicyVice starts with. Events and changes are read for the days set under Reading.",
+                "time range period days 24 hours 3 days 7 days 30 days 90 days", "TimeRange", "7d"),
+            D("sidebar", Appearance, "Fold the sidebar", "Show only the icons of the sidebar. It also folds by itself when the window is narrow.",
+                "Ctrl+B folds or unfolds it in the new layout.", "sidebar fold icons narrow collapse", "SidebarFolded", "0"),
 
             D("eventdays", Reading, "Days of MDM events", "How many days of errors and warnings to read from the DeviceManagement Admin event log, from 1 to 90.", "Applies the next time the device is read.", "event log days errors history admin", "EventDays", "7"),
             D("watchaftersync", Reading, "Start Watch after Sync", "Turn on Watch when a sync starts, so every policy change it brings is recorded on the Changes tab with the MDM events around it.", null, "watch changes mdm sync", "WatchAfterSync", "1"),
@@ -141,13 +217,21 @@ namespace PolicyVice
             D("logvice", LogVice, "LogVice", "Where LogVice is.", null, "log viewer browse locate", "LogVicePath", null),
 
             D("settingsfile", Data, "Where settings are stored", "In the registry, for your Windows user only.", null, "registry hkcu"),
+            D("settingsexport", Data, "Settings file", "Save the settings that have a default to a file, or read them back from one, such as on another PC.",
+                "The file holds only the settings Reset can put back: the theme, the layout, the days of events and the like. It never holds your sign-in, saved names, a client ID, usage data choices or anything an administrator sets with a policy. An import shows what it changes and asks first.",
+                "export import backup json transfer copy another pc"),
             D("namecachefile", Data, "Saved names and profiles", "Names of Intune apps and scripts, and the profiles read for this device, one file of each for each tenant.", "IntuneNames-<tenant>.tsv and IntuneProfiles-<tenant>.json", "cache folder localappdata profiles"),
             D("devicelistfile", Data, "Saved list of Intune devices", "The list of devices on the Devices tab, kept so it shows next time without signing in. One file for each tenant.", "IntuneDevices-<tenant>.json in %LOCALAPPDATA%\\PolicyVice. It has the device names, users, serial numbers and compliance states that Intune gave, and when they were read. Forget under Names and sign-in removes it.", "cache folder localappdata devices list intune forget"),
             D("history", Data, "History of reads", "Saves each read that changed something, for 30 days and at most 200 reads, so the Overview can say what changed since last time.", "Reads from the command line, demo data and snapshot files are not saved. An administrator can turn it off for everyone with the DWORD DisableHistory = 1.", "changes since last time keep gz", "KeepHistory", "1"),
             D("historyfiles", Data, "Saved history", "The saved reads, as compressed files in %LOCALAPPDATA%\\PolicyVice\\History. Open the folder or remove them all.", null, "folder clear delete gz"),
             D("accountfile", Data, "Saved sign-in", "Only with Stay signed in: the encrypted refresh token, one file for each tenant.", null, "dpapi token account bin"),
             D("snapshots", Data, "Snapshots and reports", "Only where you save them. PolicyVice remembers the last folder.", null, "folder export json html csv", "SnapshotFolder", null),
-            D("nothingsent", Data, "What PolicyVice sends", "Nothing by itself. Only the update check (a request to GitHub) and the Intune sign-in (Microsoft Graph, read-only) leave this PC.", "Report a problem and Suggest a feature open your browser or mail program with text you can read first. Nothing is sent until you send it.", "privacy telemetry network github graph"),
+            D("usagedata", Data, "Share usage data", "Off until you turn it on. Counts of what is used, never device names, tenants, users or policy values.",
+                "When it is on, PolicyVice sends one small message a day about how it is used: the version, the Windows build, the theme and how often each page is opened. Turning it off deletes the install ID and the counts. An administrator can turn it off for everyone with the DWORD DisableUsageData = 1 under HKLM\\SOFTWARE\\Policies\\PolicyVice.",
+                "telemetry usage statistics analytics application insights privacy anonymous", "UsageData", null),
+            D("usageinfo", Data, "What is sent", "The next message, as it would be sent, and the install ID.", null, "telemetry usage json payload install id"),
+            D("nothingsent", Data, "What PolicyVice sends", "Only the update check (a request to GitHub) and the Intune sign-in (Microsoft Graph, read-only) leave this PC by themselves. Usage data is sent only if you turn it on.",
+                "Report a problem and Suggest a feature open your browser or mail program with text you can read first. Nothing is sent until you send it. Reading another PC or a snapshot file sends nothing to anyone.", "privacy telemetry network github graph usage"),
 
             D("needspolicy", Needs, "Reading policy", "Any user can read the MDM policy, Group Policy values and the policy registry that the account may open.", "Administrator rights add the keys that only administrators can open, Resultant Set of Policy and the ingested ADMX folder.", "rights permissions registry rsop"),
             D("needssync", Needs, "Sync", "Administrator rights, because Windows runs the MDM sync tasks as SYSTEM.", "The same as Sync under Settings > Accounts > Access work or school, but it also works when that page is not reachable.", "rights administrator mdm scheduled task"),
@@ -215,6 +299,32 @@ namespace PolicyVice
         {
             SettingPage p = Page(stored);
             return p != null ? p.Id : General;
+        }
+
+        // Every setting that is not at its default, in the order of Settings.
+        public static List<SettingDef> ChangedAll(ISettingStore s)
+        {
+            List<SettingDef> l = new List<SettingDef>();
+            foreach (SettingPage p in Pages) l.AddRange(ChangedOn(p.Id, s));
+            return l;
+        }
+
+        // Puts back the default of one setting. Returns how many saved values were removed.
+        public static int ResetOne(string id, ISettingStore s)
+        {
+            SettingDef d = Find(id);
+            return d == null ? 0 : d.Reset(s);
+        }
+
+        // Whether a change of this setting reads the device again when Settings closes (the days of events).
+        public static bool ReadsAgain(string id)
+        {
+            return id == "eventdays";
+        }
+
+        public static string ApplyTextOf(string id)
+        {
+            return id == "layout" ? "The window changes when you close Settings, or at once on the Settings page." : null;
         }
 
         public static bool Resettable(string page)

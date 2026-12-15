@@ -25,6 +25,8 @@ namespace PolicyVice
         // The SHA-256 GitHub gives for a file of the release, in lower case, when it does. Used when the release has no SHA256SUMS.txt.
         public string MsiDigest, ExeDigest;
         public string Notes;
+        // The release notes as markdown, without the verify block and the deployment table that the release workflow adds. Null when none.
+        public string NotesMarkdown;
         public DateTime CheckedUtc;
         // The release is out but its files are not attached yet.
         public bool Publishing;
@@ -54,8 +56,33 @@ namespace PolicyVice
         // Reads a URL as text. Replaced in the tests.
         public static Func<string, string> Fetch = FetchText;
 
+        // Say why no check or download may happen now, or null. Set by the main window from UpdateGate; the command line never sets it.
+        public static Func<string> Gate;
+        public static Func<string> InstallGate;
+        // True while something that must not be interrupted runs (Collect diagnostics). A check or an install waits.
+        public static Func<bool> Hold;
+
         // The result of the last check in this run, or null.
         public static UpdateInfo Last;
+
+        // The version an install was started for, kept until PolicyVice opens again.
+        public const string ExpectedPref = "UpdateExpected";
+
+        static string FromGate(Func<string> g)
+        {
+            try { return g == null ? null : g(); }
+            catch (Exception) { return UpdateGate.NoWindow; }
+        }
+
+        // True while a Hold is on.
+        public static bool OnHold
+        {
+            get
+            {
+                try { return Hold != null && Hold(); }
+                catch (Exception) { return false; }
+            }
+        }
 
         public static string Current
         {
@@ -77,6 +104,8 @@ namespace PolicyVice
             get
             {
                 if (Policy(PolicyCheck)) return "Your organization has turned off the update check with the policy value " + PolicyCheck + ".";
+                string gate = FromGate(Gate);
+                if (gate != null) return gate;
                 if (GetPref("UpdateCheck") == "0") return "The update check is turned off in Settings.";
                 return null;
             }
@@ -89,6 +118,8 @@ namespace PolicyVice
             {
                 if (Policy(PolicyCheck)) return "Your organization has turned off the update check with the policy value " + PolicyCheck + ".";
                 if (Policy(PolicyInstall)) return "Your organization has turned off installing updates with the policy value " + PolicyInstall + ".";
+                string gate = FromGate(InstallGate);
+                if (gate != null) return gate;
                 if (GetPref("UpdateInstall") != "1") return "Installing updates from PolicyVice is turned off in Settings.";
                 return null;
             }
@@ -188,14 +219,25 @@ namespace PolicyVice
             if (!tag.Success) { r.Error = "GitHub returned no version."; return; }
             r.Latest = tag.Groups[1].Value.Trim().TrimStart('v', 'V');
             Match url = RxUrl.Match(json);
-            r.Url = url.Success ? url.Groups[1].Value : ReleasesUrl;
+            r.Url = url.Success && LaunchGuard.IsWebLink(url.Groups[1].Value) ? url.Groups[1].Value : ReleasesUrl;
             r.Prerelease = RxPre.IsMatch(json) || RxDraft.IsMatch(json) || r.Latest.IndexOf('-') >= 0;
             r.Newer = !r.Prerelease && IsNewer(r.Latest, current);
             Regex files = new Regex("\"browser_download_url\"\\s*:\\s*\"(https://github\\.com/" + Regex.Escape(Repo) + "/releases/download/[^\"/]+/(" + Regex.Escape(MsiName) + "|" + Regex.Escape(ExeName) + "|" + Regex.Escape(SumsName) + "))\"", RegexOptions.IgnoreCase);
             int after = 0;
+            string prefix = "https://github.com/" + Repo + "/releases/download/";
             foreach (Match m in files.Matches(json))
             {
                 string name = m.Groups[2].Value;
+                // The address as GitHub writes it: this repository in its own spelling and a plain tag (no "..", "%" or spaces), so a changed
+                // answer cannot point an update at another path, even on github.com.
+                string tagPart = m.Groups[1].Value.Length > prefix.Length ? m.Groups[1].Value.Substring(prefix.Length) : "";
+                int slash = tagPart.IndexOf('/');
+                tagPart = slash > 0 ? tagPart.Substring(0, slash) : "";
+                if (!m.Groups[1].Value.StartsWith(prefix, StringComparison.Ordinal) || !RxTagPart.IsMatch(tagPart) || tagPart.IndexOf("..", StringComparison.Ordinal) >= 0)
+                {
+                    after = m.Index + m.Length;
+                    continue;
+                }
                 string digest = null;
                 foreach (Match d in RxDigest.Matches(json.Substring(after, m.Index - after))) digest = d.Groups[1].Value.ToLowerInvariant();
                 after = m.Index + m.Length;
@@ -206,8 +248,14 @@ namespace PolicyVice
                 else if (string.Equals(name, SumsName, StringComparison.OrdinalIgnoreCase) && r.SumsUrl == null) r.SumsUrl = m.Groups[1].Value;
             }
             Match body = RxBody.Match(json);
-            if (body.Success) r.Notes = NotesText(JsonString(body.Groups[1].Value));
+            if (body.Success)
+            {
+                r.NotesMarkdown = ReleaseNotes.FromRelease(JsonString(body.Groups[1].Value));
+                r.Notes = NotesText(r.NotesMarkdown);
+            }
         }
+
+        static readonly Regex RxTagPart = new Regex("\\A[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\\z", RegexOptions.CultureInvariant);
 
         static bool TryVersion(string s, out int[] parts)
         {
@@ -274,63 +322,57 @@ namespace PolicyVice
             return sb.ToString().Trim();
         }
 
-        static HttpWebRequest Request(string url, int timeout)
+        public const int MaxRedirects = 5;
+        // The largest reply read as text: a release list is far smaller.
+        public const long MaxText = 16L * 1024 * 1024;
+        // SHA256SUMS.txt lists a few files in a few hundred bytes. A larger one is not read.
+        public const long MaxSums = 64 * 1024;
+
+        // Only https to GitHub's own hosts, on the default port and without a user name: the API, the release pages and the storage
+        // the release files are redirected to.
+        public static bool AllowedUrl(string url)
         {
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "PolicyVice/" + Current;
-            req.Timeout = timeout;
-            req.ReadWriteTimeout = timeout;
-            req.AllowAutoRedirect = true;
-            IWebProxy proxy = WebRequest.GetSystemWebProxy();
-            if (proxy != null) proxy.Credentials = CredentialCache.DefaultNetworkCredentials;
-            req.Proxy = proxy;
-            return req;
+            Uri u;
+            // Some runtimes throw from TryCreate on odd text instead of saying no.
+            try { if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out u)) return false; }
+            catch (Exception) { return false; }
+            if (u.Scheme != Uri.UriSchemeHttps || !u.IsDefaultPort || !string.IsNullOrEmpty(u.UserInfo) || u.HostNameType != UriHostNameType.Dns) return false;
+            string h = u.Host.ToLowerInvariant();
+            return h == "github.com" || h == "api.github.com" || h.EndsWith(".githubusercontent.com", StringComparison.Ordinal);
+        }
+
+        // Where a redirect from url leads, checked like the first address. Throws when it leads anywhere else.
+        public static string NextUrl(string url, string location)
+        {
+            if (string.IsNullOrEmpty(location)) throw new WebException("GitHub sent a redirect without an address.");
+            Uri next;
+            if (!Uri.TryCreate(new Uri(url), location.Trim(), out next)) throw new WebException("GitHub sent a redirect PolicyVice cannot read.");
+            string s = next.AbsoluteUri;
+            if (!AllowedUrl(s)) throw new WebException("A download from GitHub was sent to " + next.Scheme + "://" + next.Host + ", which PolicyVice does not trust, so it stopped.");
+            return s;
         }
 
         static string FetchText(string url)
         {
-            HttpWebRequest req = Request(url, 10000);
-            req.Accept = "application/vnd.github+json";
-            using (WebResponse resp = req.GetResponse())
-            using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                return sr.ReadToEnd();
+            return GitHubFiles.FetchText(url);
         }
-
-        const long MaxDownload = 128L * 1024 * 1024;
 
         static void Download(string url, string path, Action<int> progress)
         {
-            HttpWebRequest req = Request(url, 60000);
-            bool ok = false;
-            try
+            int last = -1;
+            GitHubFiles.Download(url, path, delegate (long done, long length)
             {
-                using (WebResponse resp = req.GetResponse())
-                using (Stream src = resp.GetResponseStream())
-                using (FileStream dst = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    long length = resp.ContentLength > 0 ? resp.ContentLength : 0;
-                    byte[] buf = new byte[81920];
-                    int n, last = -1;
-                    long total = 0;
-                    while ((n = src.Read(buf, 0, buf.Length)) > 0)
-                    {
-                        dst.Write(buf, 0, n);
-                        total += n;
-                        if (total > MaxDownload) throw new IOException("The download is larger than expected.");
-                        if (progress != null && length > 0)
-                        {
-                            int pct = (int)Math.Min(100, total * 100 / length);
-                            if (pct != last) { last = pct; progress(pct); }
-                        }
-                    }
-                }
-                ok = true;
-            }
-            finally
-            {
-                if (!ok) try { File.Delete(path); } catch (Exception) { }
-            }
+                if (progress == null || length <= 0) return;
+                int pct = (int)Math.Min(100, done * 100 / length);
+                if (pct != last) { last = pct; progress(pct); }
+            }, null);
+        }
+
+        // SHA256SUMS.txt as text, refused when it is larger than MaxSums.
+        public static string ReadSums(string path)
+        {
+            if (new FileInfo(path).Length > MaxSums) throw new InvalidOperationException(SumsName + " in the release is larger than expected, so nothing was installed.");
+            return File.ReadAllText(path);
         }
 
         // The hash SHA256SUMS.txt gives for file, in lower case, or null. Lines are "<hash>  <file>" as sha256sum writes them.
@@ -400,7 +442,8 @@ namespace PolicyVice
         // The version in a work folder's name, or null.
         public static string FolderVersion(string file)
         {
-            string folder = Path.GetFileName(Path.GetDirectoryName(file ?? "") ?? "") ?? "";
+            string[] bits = (file ?? "").Split('\\', '/');
+            string folder = bits.Length >= 2 ? bits[bits.Length - 2] : "";
             if (!folder.StartsWith(FolderPrefix, StringComparison.OrdinalIgnoreCase)) return null;
             string v = folder.Substring(FolderPrefix.Length);
             int dash = v.IndexOf('-');
@@ -448,6 +491,14 @@ namespace PolicyVice
         // Downloads SHA256SUMS.txt and the MSI or exe to a new folder and checks the hash. Returns the checked file.
         public static string Prepare(UpdateInfo r, bool installed, Action<int> progress)
         {
+            string hash;
+            return Prepare(r, installed, progress, out hash);
+        }
+
+        // The same, and gives the hash the file was checked against, for the helper to check it again before it installs.
+        public static string Prepare(UpdateInfo r, bool installed, Action<int> progress, out string hash)
+        {
+            hash = null;
             string blocked = InstallBlocked;
             if (blocked != null) throw new InvalidOperationException(blocked);
             string url = installed ? r.MsiUrl : r.ExeUrl;
@@ -462,7 +513,7 @@ namespace PolicyVice
             {
                 string sumsPath = Path.Combine(dir, SumsName);
                 Download(r.SumsUrl, sumsPath, null);
-                want = ExpectedHash(File.ReadAllText(sumsPath), name);
+                want = ExpectedHash(ReadSums(sumsPath), name);
             }
             if (want == null) want = installed ? r.MsiDigest : r.ExeDigest;
             if (want == null) throw new InvalidOperationException(SumsName + " in the release does not list " + name + ". Download it from the release page.");
@@ -472,26 +523,92 @@ namespace PolicyVice
                 try { File.Delete(file); } catch (Exception) { }
                 throw new InvalidOperationException("The downloaded " + name + " does not match its checksum, so it was not installed. Try again later, or download it from the release page.");
             }
+            hash = want.ToLowerInvariant();
             return file;
         }
 
         // The arguments for the helper: --apply-update msi|exe "<file>" "<target>" <pid>.
         public static string HelperArgs(string file, string target, int pid)
         {
+            return HelperArgs(file, null, target, pid);
+        }
+
+        // The same with the hash the file was checked against: --apply-update msi|exe:<sha256> "<file>" "<target>" <pid>.
+        public static string HelperArgs(string file, string hash, string target, int pid)
+        {
             bool msi = file.EndsWith(".msi", StringComparison.OrdinalIgnoreCase);
-            return "--apply-update " + (msi ? "msi" : "exe") + " \"" + file + "\" \"" + target + "\" " + pid.ToString(CultureInfo.InvariantCulture);
+            string kind = msi ? "msi" : "exe";
+            if (hash != null && hash.Length == 64 && IsHex(hash)) kind += ":" + hash.ToLowerInvariant();
+            return "--apply-update " + kind + " \"" + file + "\" \"" + target + "\" " + pid.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // Opens the file so that it cannot be changed while it is used, after checking it still has the hash it was checked against when it
+        // was downloaded. The folder is the user's, so anything running as the user could otherwise swap it before Windows asks for
+        // administrator rights to install it.
+        public static FileStream OpenChecked(string file, string hash)
+        {
+            if (hash == null || hash.Length != 64 || !IsHex(hash)) throw new InvalidOperationException("The update has no checksum to check it against, so it was not installed.");
+            FileStream fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            try
+            {
+                string got;
+                using (SHA256 h = SHA256.Create())
+                {
+                    StringBuilder sb = new StringBuilder(64);
+                    foreach (byte b in h.ComputeHash(fs)) sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
+                    got = sb.ToString();
+                }
+                if (!string.Equals(got, hash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("The downloaded " + Path.GetFileName(file) + " was changed after it was checked, so it was not installed.");
+                fs.Position = 0;
+                return fs;
+            }
+            catch
+            {
+                fs.Dispose();
+                throw;
+            }
+        }
+
+        // After an install, at the next start: what to say when PolicyVice is still older than the version that was installed. Null when it
+        // is that version or newer, or when no install was started. The usual cause is a release that holds the files of an older version:
+        // the checksums match, so nothing else notices.
+        public static string NotInstalled(string expected, string running)
+        {
+            if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(running)) return null;
+            if (!IsNewer(expected, running)) return null;
+            return "PolicyVice " + expected + " was installed, but this is still PolicyVice " + running + ".\r\n\r\n"
+                + "Most likely the release " + expected + " on GitHub holds the files of an older version: PolicyVice.msi, PolicyVice.exe and SHA256SUMS.txt belong together, so the check of the download finds nothing wrong. "
+                + "It can also be that the installer was stopped, or that this PolicyVice is not the installed one.";
         }
 
         // Starts a copy of this exe from the work folder as the helper. It closes PolicyVice, installs and starts PolicyVice again.
-        public static void Launch(string file, string exePath)
+        // hash is the one Prepare checked the file against; the helper checks it again before it installs.
+        public static void Launch(string file, string hash, string exePath)
         {
+            bool msi = file.EndsWith(".msi", StringComparison.OrdinalIgnoreCase);
             string dir = Path.GetDirectoryName(file);
             string helper = Path.Combine(dir, "PolicyVice-updater.exe");
             File.Copy(exePath, helper, true);
-            System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(helper, HelperArgs(file, exePath, System.Diagnostics.Process.GetCurrentProcess().Id));
+            System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(helper, HelperArgs(file, hash, exePath, System.Diagnostics.Process.GetCurrentProcess().Id));
             psi.UseShellExecute = false;
             psi.WorkingDirectory = dir;
-            System.Diagnostics.Process.Start(psi);
+            try
+            {
+                System.Diagnostics.Process.Start(psi);
+            }
+            catch (Exception)
+            {
+                if (!msi) throw;
+                // Without the helper nothing holds the file while msiexec runs, so it is at least checked again first.
+                using (FileStream held = OpenChecked(file, hash)) { }
+                System.Diagnostics.ProcessStartInfo inst = new System.Diagnostics.ProcessStartInfo(
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"),
+                    "/i \"" + file + "\" /passive /norestart");
+                inst.UseShellExecute = true;
+                inst.Verb = "runas";
+                System.Diagnostics.Process.Start(inst);
+            }
         }
 
         // Removes work folders of earlier updates, but not the one this copy runs from, nor one just made.
@@ -525,14 +642,18 @@ namespace PolicyVice
     public sealed class UpdateJob
     {
         readonly bool msi;
-        readonly string file, target;
+        readonly string file, target, hash;
         readonly int pid;
         public readonly string Version;
         public int Result = 1;
 
         public UpdateJob(string[] args)
         {
-            msi = args[1] == "msi";
+            // "msi" or "exe", then ":" and the hash the file was checked against.
+            string kind = args[1] ?? "";
+            int colon = kind.IndexOf(':');
+            if (colon >= 0) { hash = kind.Substring(colon + 1); kind = kind.Substring(0, colon); }
+            msi = kind == "msi";
             file = args[2];
             target = args[3];
             int.TryParse(args[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out pid);
@@ -541,15 +662,30 @@ namespace PolicyVice
 
         public static bool Is(string[] args)
         {
-            return args != null && args.Length >= 5 && args[0] == "--apply-update" && (args[1] == "msi" || args[1] == "exe");
+            if (args == null || args.Length < 5 || args[0] != "--apply-update") return false;
+            string kind = args[1] ?? "";
+            int colon = kind.IndexOf(':');
+            if (colon >= 0) kind = kind.Substring(0, colon);
+            return kind == "msi" || kind == "exe";
         }
 
-        public void Run(IUpdateProgress ui)
+        // The installer log of an MSI update, which the window offers when the install failed.
+        public string LogPath
+        {
+            get { return Path.Combine(Path.GetDirectoryName(file), "install.log"); }
+        }
+
+        public string FilePath { get { return file; } }
+        public bool IsMsi { get { return msi; } }
+
+        // Waits for PolicyVice to close, then installs. Returns null when it worked, otherwise what went wrong. It can be called again
+        // (Retry): PolicyVice is gone by then, so the wait is over at once.
+        public string Install(IUpdateProgress ui)
         {
             string problem = null;
             try
             {
-                ui.Status("Waiting for PolicyVice to close…");
+                ui.Status("Waiting for PolicyVice to close\u2026");
                 System.Diagnostics.Process parent = null;
                 try { parent = System.Diagnostics.Process.GetProcessById(pid); } catch (Exception) { }
                 if (parent != null)
@@ -559,10 +695,11 @@ namespace PolicyVice
                         try { gone = parent.WaitForExit(15000); } catch (Exception) { gone = true; }
                         if (!gone)
                         {
-                            ui.Status("PolicyVice is still open. Closing it…");
+                            ui.Status("PolicyVice is still open. Closing it\u2026");
                             CloseOrKill(parent);
                         }
                     }
+                CloseOthers();
                 if (msi)
                 {
                     ui.Status("Installing PolicyVice" + (Version != null ? " " + Version : "") + ". Windows asks for administrator rights.");
@@ -570,23 +707,57 @@ namespace PolicyVice
                 }
                 else
                 {
-                    ui.Status("Replacing PolicyVice.exe…");
+                    ui.Status("Replacing PolicyVice.exe\u2026");
                     problem = ReplaceExe();
                 }
             }
             catch (Exception ex) { problem = "The update stopped: " + ex.Message; }
-            if (problem != null) ui.Problem(problem);
-            ui.Status("Starting PolicyVice…");
+            return problem;
+        }
+
+        // Starts PolicyVice again. Returns null, or what went wrong.
+        public string Restart()
+        {
             try
             {
                 System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo(target);
                 start.UseShellExecute = false;
                 start.WorkingDirectory = Path.GetDirectoryName(target);
                 System.Diagnostics.Process.Start(start);
+                return null;
             }
-            catch (Exception ex) { ui.Problem("PolicyVice could not start again: " + ex.Message); }
+            catch (Exception ex) { return "PolicyVice could not start again: " + ex.Message; }
+        }
+
+        public void Run(IUpdateProgress ui)
+        {
+            string problem = Install(ui);
+            if (problem != null) ui.Problem(problem);
+            ui.Status("Starting PolicyVice\u2026");
+            string again = Restart();
+            if (again != null) ui.Problem(again);
             Result = problem == null ? 0 : 1;
             ui.Finish();
+        }
+
+        // Other windows of the same PolicyVice.exe, which would keep the file in use.
+        void CloseOthers()
+        {
+            string name = Path.GetFileNameWithoutExtension(target);
+            string full = Path.GetFullPath(target);
+            System.Diagnostics.Process[] all;
+            try { all = System.Diagnostics.Process.GetProcessesByName(name); }
+            catch (Exception) { return; }
+            int self = System.Diagnostics.Process.GetCurrentProcess().Id;
+            foreach (System.Diagnostics.Process p in all)
+                using (p)
+                {
+                    if (p.Id == self) continue;
+                    string path = null;
+                    try { path = p.MainModule.FileName; } catch (Exception) { }
+                    if (path == null || !string.Equals(Path.GetFullPath(path), full, StringComparison.OrdinalIgnoreCase)) continue;
+                    CloseOrKill(p);
+                }
         }
 
         static void CloseOrKill(System.Diagnostics.Process p)
@@ -604,7 +775,7 @@ namespace PolicyVice
 
         string InstallMsi()
         {
-            string log = Path.Combine(Path.GetDirectoryName(file), "install.log");
+            string log = LogPath;
             try
             {
                 System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(
@@ -612,6 +783,8 @@ namespace PolicyVice
                     "/i \"" + file + "\" /passive /norestart /l*v \"" + log + "\"");
                 psi.UseShellExecute = true;
                 psi.Verb = "runas";
+                // Held open for reading only until msiexec has finished, so the checked MSI is the one installed.
+                using (FileStream held = Updater.OpenChecked(file, hash))
                 using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(psi))
                 {
                     p.WaitForExit();
@@ -631,6 +804,7 @@ namespace PolicyVice
         string ReplaceExe()
         {
             Exception last = null;
+            using (FileStream held = Updater.OpenChecked(file, hash))
             for (int i = 0; i < 20; i++)
             {
                 try

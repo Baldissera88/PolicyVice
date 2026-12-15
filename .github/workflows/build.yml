@@ -30,9 +30,18 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends mono-devel wixl msitools
 
-      - name: Build PolicyVice.exe and PolicyVice.msi
+      - name: Install OCR for the screenshot check
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: sudo apt-get install -y -q --no-install-recommends tesseract-ocr imagemagick
+
+      - name: Check the release (versions, changelog, screenshots, words)
         run: |
           chmod +x *.sh tests/*.sh
+          ./release-check.sh --no-tests
+
+      - name: Build PolicyVice.exe and PolicyVice.msi
+        run: |
           ./package.sh
 
       - name: Run tests

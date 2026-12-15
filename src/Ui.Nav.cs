@@ -25,6 +25,7 @@ namespace PolicyVice
 
         string SelectedKey()
         {
+            if (CurrentTab == ShellTabs.AppSettings) return settingsHost == null ? null : settingsHost.State;
             if (CurrentTab != "settings") return null;
             PolicySetting p = settings.Current;
             return p == null ? null : p.Key;
@@ -44,8 +45,9 @@ namespace PolicyVice
             navigating = true;
             try
             {
+                if (e.Tab == ShellTabs.AppSettings) pendingSettingsState = e.Key;
                 SelectTab(e.Tab);
-                if (e.Key != null && snap != null)
+                if (e.Tab != ShellTabs.AppSettings && e.Key != null && snap != null)
                     foreach (PolicySetting p in settings.Rows) if (p.Key == e.Key) { settings.Select(p); break; }
             }
             finally { navigating = false; }

@@ -10,10 +10,10 @@ namespace PolicyVice
     // Opens logs in LogVice. LogVice takes file paths and event channels ("evt:<channel>") on its command line.
     public static class LogViceLink
     {
-        public const string MdmAdmin = "evt:Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider/Admin";
-        public const string MdmOperational = "evt:Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider/Operational";
-        public const string GroupPolicy = "evt:Microsoft-Windows-GroupPolicy/Operational";
-        public const string Aad = "evt:Microsoft-Windows-AAD/Operational";
+        public const string MdmAdmin = ToolLink.MdmAdmin;
+        public const string MdmOperational = ToolLink.MdmOperational;
+        public const string GroupPolicy = ToolLink.GroupPolicy;
+        public const string Aad = ToolLink.Aad;
 
         public static string ImeFolder
         {
@@ -41,63 +41,83 @@ namespace PolicyVice
 
         public static string Find()
         {
-            List<string> candidates = new List<string>();
-            // The chosen path is stored per user. When PolicyVice runs as administrator it would start that program
-            // as administrator, so only trust it then when it is in a folder that only administrators can change.
-            string custom = Prefs.Get("LogVicePath", null);
-            if (!string.IsNullOrEmpty(custom) && (!Program.IsAdmin || UnderProgramFiles(custom))) candidates.Add(custom);
+            return Find(ToolGet.LogVice);
+        }
+
+        // Where one of the Vice tools is on this PC, or null: the path the user chose, where its MSI registered it, beside PolicyVice,
+        // Program Files, and the copies Download keeps.
+        public static string Find(ToolGet tool)
+        {
+            string beside = null;
+            try { beside = Path.GetDirectoryName(Program.Location); } catch (Exception) { }
+            return tool.Find(Prefs.Get(tool.PrefName, null), Program.IsAdmin, InstallDir, AppPath, beside, File.Exists);
+        }
+
+        // InstallDir under HKLM\Software\<name>, which the tool's MSI writes.
+        static string InstallDir(string name)
+        {
             try
             {
                 using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (RegistryKey k = hklm.OpenSubKey(@"Software\" + name))
                 {
-                    using (RegistryKey k = hklm.OpenSubKey(@"Software\LogVice"))
-                    {
-                        object dir = k == null ? null : k.GetValue("InstallDir");
-                        if (dir != null) candidates.Add(Path.Combine(Convert.ToString(dir), "LogVice.exe"));
-                    }
-                    using (RegistryKey k = hklm.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\LogVice.exe"))
-                    {
-                        object exe = k == null ? null : k.GetValue(null);
-                        if (exe != null) candidates.Add(Convert.ToString(exe).Trim('"'));
-                    }
+                    object dir = k == null ? null : k.GetValue("InstallDir");
+                    return dir == null ? null : Convert.ToString(dir);
                 }
             }
-            catch (Exception) { }
-            try { candidates.Add(Path.Combine(Path.GetDirectoryName(Program.Location), "LogVice.exe")); } catch (Exception) { }
-            candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"LogVice\LogVice.exe"));
-            foreach (string c in candidates)
-            {
-                try { if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c; } catch (Exception) { }
-            }
-            return null;
+            catch (Exception) { return null; }
         }
 
-        static bool UnderProgramFiles(string path)
+        static string AppPath(string exeName)
         {
             try
             {
-                string full = Path.GetFullPath(path);
-                foreach (Environment.SpecialFolder f in new Environment.SpecialFolder[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
+                using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (RegistryKey k = hklm.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\" + exeName))
                 {
-                    string root = Environment.GetFolderPath(f);
-                    if (!string.IsNullOrEmpty(root) && full.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return true;
+                    object exe = k == null ? null : k.GetValue(null);
+                    return exe == null ? null : Convert.ToString(exe);
                 }
             }
-            catch (Exception) { }
-            return false;
+            catch (Exception) { return null; }
         }
 
-        public static bool Open(string exe, params string[] targets)
+        // The theme PolicyVice runs in: the one given with --theme for this run, else the saved one.
+        static string ThemeName
+        {
+            get { return Program.ThemeOverride ?? Theme.SavedName(); }
+        }
+
+        // The version of a tool's exe, or null when it cannot be read.
+        public static string VersionOf(string exe)
+        {
+            return ToolGet.VersionOf(exe);
+        }
+
+        // True when this LogVice.exe knows the line, time, find and theme options (LogVice 2 and later).
+        public static bool CanJump(string exe)
+        {
+            return ToolLink.SupportsJump(VersionOf(exe));
+        }
+
+        // Opens LogVice on the targets, with the jump options when this LogVice knows them. The theme is PolicyVice's own.
+        public static bool Open(string exe, LogViceJump jump, string[] targets)
         {
             if (string.IsNullOrEmpty(exe)) return false;
-            StringBuilder args = new StringBuilder();
-            foreach (string t in targets)
-            {
-                if (string.IsNullOrEmpty(t)) continue;
-                if (args.Length > 0) args.Append(' ');
-                args.Append('"').Append(t.TrimEnd('\\')).Append('"');
-            }
-            ProcessStartInfo psi = new ProcessStartInfo(exe, args.ToString());
+            LogViceJump use = new LogViceJump();
+            if (jump != null) { use.Line = jump.Line; use.Time = jump.Time; use.Find = jump.Find; use.Theme = jump.Theme; }
+            if (use.Theme == null) use.Theme = ThemeName;
+            ProcessStartInfo psi = new ProcessStartInfo(exe, ToolLink.BuildArguments(targets, use, VersionOf(exe)));
+            psi.UseShellExecute = false;
+            Process.Start(psi);
+            return true;
+        }
+
+        // Opens TrackVice with the theme of PolicyVice. TrackVice shows the devices of its own storage, so no file is passed.
+        public static bool OpenTrackVice(string exe)
+        {
+            if (string.IsNullOrEmpty(exe)) return false;
+            ProcessStartInfo psi = new ProcessStartInfo(exe, ToolLink.TrackViceArguments(ThemeName));
             psi.UseShellExecute = false;
             Process.Start(psi);
             return true;

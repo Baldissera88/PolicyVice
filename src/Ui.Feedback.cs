@@ -247,7 +247,7 @@ namespace PolicyVice
         public ProblemDialog(Theme t, ProblemReport report) : base("Report a problem", t)
         {
             filled = report;
-            Add(new SettingRow(Glyphs.Shield, "PolicyVice sends nothing by itself", "The buttons open a GitHub issue in your browser, or an e-mail in your mail program, filled in with what is on this page. You look it through and send it. PolicyVice adds no device, user, domain or tenant names, IDs, e-mail addresses or links: in its errors they are replaced with <name>, <id>, <e-mail> and <link>. They only go along if you type them in.", null));
+            Add(new SettingRow(Glyphs.Shield, "These buttons send nothing by themselves", "The buttons open a GitHub issue in your browser, or an e-mail in your mail program, filled in with what is on this page. You look it through and send it. PolicyVice adds no device, user, domain or tenant names, IDs, e-mail addresses or links: in its errors they are replaced with <name>, <id>, <e-mail> and <link>. They only go along if you type them in.", null));
             Add(new SectionTitle("In your words"));
             fWhat = new FieldBox("What happened", "What PolicyVice did, or the message it showed.", 4);
             fExpected = new FieldBox("What you expected", null, 3);
@@ -290,7 +290,7 @@ namespace PolicyVice
 
         public FeatureDialog(Theme t) : base("Suggest a feature", t)
         {
-            Add(new SettingRow(Glyphs.Info, "A wish for PolicyVice", "Say what you would like, why, and how you would use it. The buttons open a GitHub issue, a GitHub discussion or an e-mail with this text. You send it; PolicyVice sends nothing by itself and adds nothing.", null));
+            Add(new SettingRow(Glyphs.Info, "A wish for PolicyVice", "Say what you would like, why, and how you would use it. The buttons open a GitHub issue, a GitHub discussion or an e-mail with this text. You send it; these buttons send nothing by themselves and add nothing.", null));
             fWhat = new FieldBox("What you would like", null, 4);
             fWhy = new FieldBox("Why", "What it would solve, or what takes too long today.", 3);
             fHow = new FieldBox("How you would use it", null, 3);
@@ -328,7 +328,7 @@ namespace PolicyVice
 
         public TellAuthorDialog(Theme t) : base("Tell the author you use PolicyVice", t)
         {
-            Add(new SettingRow(Glyphs.Info, "Using PolicyVice? Tell me", "PolicyVice counts nothing and sends nothing by itself, so this is the only way the author knows. Every field is optional. The buttons open an e-mail to " + Feedback.Email + " or a GitHub discussion with this text, and you send it.", null));
+            Add(new SettingRow(Glyphs.Info, "Using PolicyVice? Tell me", "Usage data is sent only if you turn it on in Settings, and it never says who you are, so this is the best way the author hears from you. Every field is optional. The buttons open an e-mail to " + Feedback.Email + " or a GitHub discussion with this text, and you send it.", null));
             fName = new FieldBox("Name", null, 1);
             fCompany = new FieldBox("Company", null, 1);
             fEmail = new FieldBox("E-mail", "Only if you would like an answer.", 1);

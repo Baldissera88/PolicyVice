@@ -46,8 +46,23 @@ namespace PolicyVice
                 if (value < 0 || value >= names.Length || value == sel) return;
                 sel = value;
                 Invalidate();
+                if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
                 if (Changed != null) Changed(this, EventArgs.Empty);
             }
+        }
+
+        // A screen reader hears the themes as radio buttons, the chosen one checked.
+        protected override AccessibleObject CreateAccessibilityInstance()
+        {
+            PaintedAccessible a = new PaintedAccessible(this, AccessibleRole.List);
+            a.ItemRole = AccessibleRole.RadioButton;
+            a.Count = delegate { return names.Length; };
+            a.ItemName = delegate (int i) { return names[i]; };
+            a.ItemBounds = TileRect;
+            a.ItemSelected = delegate (int i) { return i == sel; };
+            a.Pick = delegate (int i) { Selected = i; };
+            a.ValueText = delegate { return names[sel]; };
+            return a;
         }
 
         Rectangle TileRect(int i)

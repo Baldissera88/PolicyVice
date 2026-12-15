@@ -72,6 +72,20 @@ namespace PolicyVice
             }
         }
 
+        // A screen reader hears the subjects as a list, the shown one selected.
+        protected override AccessibleObject CreateAccessibilityInstance()
+        {
+            PaintedAccessible a = new PaintedAccessible(this, AccessibleRole.List);
+            a.ItemRole = AccessibleRole.ListItem;
+            a.Count = delegate { return pages.Length; };
+            a.ItemName = delegate (int i) { return pages[i].Title + (changed.Contains(pages[i].Id) ? " (changed)" : ""); };
+            a.ItemBounds = RowRect;
+            a.ItemSelected = delegate (int i) { return pages[i].Id == selected; };
+            a.Pick = Pick;
+            a.ValueText = delegate { int i = SelectedIndex; return i >= 0 ? pages[i].Title : ""; };
+            return a;
+        }
+
         void Pick(int i)
         {
             if (i < 0 || i >= pages.Length) return;
@@ -178,6 +192,65 @@ namespace PolicyVice
         {
             if (disposing) tip.Dispose();
             base.Dispose(disposing);
+        }
+    }
+
+    // "Locked by policy" beside the title of a row, in the new layout only. It is a small control on the row; the row's
+    // own text and marks are not changed.
+    sealed class LockChip : Control, IThemed
+    {
+        public const string Words = "Locked by policy";
+        readonly SettingRow row;
+        Theme theme = Theme.Light();
+
+        public LockChip(SettingRow row)
+        {
+            this.row = row;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+            AccessibleName = Words;
+            AccessibleRole = AccessibleRole.StaticText;
+            Size = new Size(Draw.Measure(Words, Fonts.Small).Width + Dpi.S(18), Fonts.Small.Height + Dpi.S(6));
+            row.Layout += delegate { Place(); };
+        }
+
+        public void ApplyTheme(Theme t)
+        {
+            theme = t;
+            Invalidate();
+        }
+
+        // After the title (and the changed mark), on the title line of the row.
+        public void Place()
+        {
+            if (row.IsDisposed || row.Width <= 0) return;
+            int tx = Fonts.Icons != null && !string.IsNullOrEmpty(row.Glyph) ? Dpi.S(56) : Dpi.S(20);
+            bool under = row.Accessory != null && NarrowFit.AccessoryUnder(row.Width - tx, row.Accessory.Width + Dpi.S(32), row.WrapAccessory, Dpi.S(SettingRow.MinTextWidth));
+            int right = under ? Dpi.S(16) : row.Accessory != null ? row.Accessory.Width + Dpi.S(32) : Dpi.S(16);
+            int tw = Math.Max(Dpi.S(80), row.Width - tx - right);
+            Font df = row.MonoDesc ? Fonts.MonoSmall : Fonts.Small;
+            int dh = string.IsNullOrEmpty(row.Desc) ? 0 : Draw.WrapHeight(row.Desc, df, tw);
+            int mh = 0;
+            if (!string.IsNullOrEmpty(row.More))
+            {
+                mh = Dpi.S(2) + Fonts.Small.Height;
+                if (row.Expanded) mh += Dpi.S(4) + Draw.WrapHeight(row.More, Fonts.Small, tw);
+            }
+            int th = Fonts.Ui.Height;
+            int block = th + (dh > 0 ? Dpi.S(2) + dh : 0) + mh;
+            int y = under ? Dpi.S(14) : (row.Height - block) / 2;
+            int x = tx + Math.Min(tw - Width, Draw.Measure(row.Title, Fonts.Ui).Width + Dpi.S(8));
+            if (row.Marked) x += Dpi.S(7) + Dpi.S(8);
+            Location = new Point(Math.Max(tx, x), y + (th - Height) / 2);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(theme.Card);
+            Shapes.Fill(g, new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f, theme.Divider);
+            Draw.Text(g, Words, Fonts.Small, new Rectangle(0, 0, Width, Height), theme.Text2, Draw.Line | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
     }
 

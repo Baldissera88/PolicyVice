@@ -451,6 +451,9 @@ namespace PolicyVice
         readonly List<Control> panels = new List<Control>();
         bool shownOnce;
         int lastWidth;
+        // The link that switches the layout: at the top in the classic layout, at the bottom in the new one.
+        readonly FlatButton layoutLink = new FlatButton("", null);
+        bool layoutLinkTop;
 
         public OverviewView()
         {
@@ -458,12 +461,32 @@ namespace PolicyVice
             DoubleBuffered = true;
             col.Location = new Point(0, 0);
             Controls.Add(col);
+            layoutLink.Compact = true;
+            layoutLink.Quiet = true;
+            layoutLink.Visible = false;
+            layoutLink.Click += Safe.Wrap(delegate { if (layoutLinkClick != null) layoutLinkClick(); });
+            col.Controls.Add(layoutLink);
             Resize += delegate { if (FullWidth != lastWidth) Relayout(); };
         }
+
+        // Shows the link that switches the layout, or hides it when text is null.
+        public void SetLayoutLink(string text, bool top, Action click)
+        {
+            layoutLink.Visible = text != null;
+            layoutLinkTop = top;
+            if (text == null) return;
+            layoutLink.Text = text;
+            layoutLink.AutoWidth();
+            layoutLink.AccessibleName = text;
+            layoutLinkClick = click;
+        }
+
+        Action layoutLinkClick;
 
         public void ApplyTheme(Theme t)
         {
             theme = t;
+            layoutLink.ApplyTheme(t);
             BackColor = col.BackColor = t.Bg;
             foreach (Control c in items) { IThemed th = c as IThemed; if (th != null) th.ApplyTheme(t); }
             Invalidate(true);
@@ -506,6 +529,11 @@ namespace PolicyVice
             int colW = (w - gap * (cols - 1)) / cols;
             int y = Dpi.S(4);
             col.SuspendLayout();
+            if (layoutLink.Visible && layoutLinkTop)
+            {
+                layoutLink.Location = new Point(Math.Max(0, w - layoutLink.Width), y);
+                y += layoutLink.Height + Dpi.S(2);
+            }
             if (answer != null)
             {
                 int h = answer.Measure(w);
@@ -532,6 +560,11 @@ namespace PolicyVice
                 moreTitle.SetBounds(0, y + Dpi.S(6), w, moreTitle.Height);
                 y += moreTitle.Height + Dpi.S(6);
                 y = Grid(panels, y, cols, colW, gap, true);
+            }
+            if (layoutLink.Visible && !layoutLinkTop)
+            {
+                layoutLink.Location = new Point(0, y + Dpi.S(4));
+                y += layoutLink.Height + Dpi.S(12);
             }
             col.ResumeLayout(true);
             col.SetBounds(pad, AutoScrollPosition.Y, w, y + Dpi.S(16));

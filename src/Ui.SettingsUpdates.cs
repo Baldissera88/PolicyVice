@@ -55,39 +55,38 @@ namespace PolicyVice
             if (Updater.PolicyBlocksInstall) installUpdates.Enabled = false;
             checkRow = new SettingRow(Glyphs.Info, "Version", "Version " + AppInfo.Version + ". " + LastCheckText(), new ButtonStrip(bNow, bNews));
             l.Add(Bind("version", checkRow));
-            // What's new: the built-in change log, newest first.
-            // The newest three versions, and a button for the rest.
-            List<ChangelogSection> sections = Changelog.Sections();
-            string news = Changelog.Text(sections, 3).Replace("\r\n", "\n").TrimEnd();
-            if (news.Length == 0) news = "The change log is not part of this build.";
-            SettingRow whats = null;
-            FlatButton bAll = null;
-            if (sections.Count > 3)
-                bAll = SmallButton("Show all", delegate
-                {
-                    bool all = whats.Desc != news;
-                    whats.Desc = all ? news : Changelog.Text(sections, int.MaxValue).Replace("\r\n", "\n").TrimEnd();
-                    bAll.Text = all ? "Show all" : "Show fewer";
-                    bAll.Invalidate();
-                    Relayout();
-                });
-            whats = new SettingRow(Glyphs2.Calendar, "What's new", news, bAll == null ? null : new ButtonStrip(bAll));
-            whats.MonoDesc = false;
-            whats.AccessoryTop = true;
+            // What's new: the built-in change log, rendered, newest first.
+            FlatButton bNotes = SmallButton("Show", delegate
+            {
+                using (NotesForm f = new NotesForm(theme, "What's new in PolicyVice", "What's new", "You have PolicyVice " + AppInfo.Version + ".", ReleaseNotes.Embedded))
+                    f.ShowDialog(this);
+            });
+            SettingRow whats = new SettingRow(Glyphs2.Calendar, "What's new", "What changed in this version and the ones before it.", new ButtonStrip(bNotes));
+            whats.WrapAccessory = true;
             l.Add(whats);
         }
 
+        SettingRow trackViceRow;
+
+        // The Vice tools page: where LogVice and TrackVice are, and Get when one is not on this PC.
         void BuildLogVice(List<Control> l)
         {
-            FlatButton bBrowse = SmallButton("Browse", delegate { Browse(); });
+            FlatButton bBrowse = SmallButton("Browse", delegate { BrowseTool(ToolGet.LogVice); });
             FlatButton bClear = SmallButton("Clear", delegate
             {
-                Prefs.Set("LogVicePath", null);
+                Prefs.Set(ToolGet.LogVice.PrefName, null);
                 UpdateLogVice();
                 RefreshMarks();
             });
-            logViceRow = new SettingRow(Glyphs2.Folder, "LogVice", "", new ButtonStrip(bBrowse, bClear));
+            FlatButton bGet = SmallButton("Get", delegate { GetToolFromSettings(ToolGet.LogVice); });
+            logViceRow = new SettingRow(Glyphs2.Folder, "LogVice", "", new ButtonStrip(bBrowse, bClear, bGet));
             l.Add(Bind("logvice", logViceRow));
+            FlatButton tBrowse = SmallButton("Browse", delegate { BrowseTool(ToolGet.TrackVice); });
+            FlatButton tClear = SmallButton("Clear", delegate { Prefs.Set(ToolGet.TrackVice.PrefName, null); UpdateLogVice(); });
+            FlatButton tGet = SmallButton("Get", delegate { GetToolFromSettings(ToolGet.TrackVice); });
+            trackViceRow = new SettingRow(Glyphs2.Folder, "TrackVice", "", new ButtonStrip(tBrowse, tClear, tGet));
+            trackViceRow.WrapAccessory = true;
+            l.Add(trackViceRow);
             UpdateLogVice();
         }
 
@@ -113,24 +112,48 @@ namespace PolicyVice
 
         void UpdateLogVice()
         {
-            string custom = Prefs.Get("LogVicePath", null);
-            string found = LogViceLink.Find();
-            if (!string.IsNullOrEmpty(custom)) logViceRow.Desc = "Chosen: " + custom + (found == custom ? "" : " (not found)");
-            else if (found != null) logViceRow.Desc = "Found: " + found;
-            else logViceRow.Desc = "Not found. PolicyVice looks for the LogVice MSI install, App Paths and LogVice.exe next to PolicyVice.exe. Browse to choose it.";
+            ToolText(ToolGet.LogVice, logViceRow, "The Open in LogVice buttons use it.");
+            ToolText(ToolGet.TrackVice, trackViceRow, "Open TrackVice uses it, with the theme of PolicyVice.");
             if (IsHandleCreated) Relayout();
         }
 
-        void Browse()
+        static void ToolText(ToolGet tool, SettingRow row, string use)
+        {
+            if (row == null) return;
+            string custom = Prefs.Get(tool.PrefName, null);
+            string found = LogViceLink.Find(tool);
+            string version = found == null ? null : ToolGet.VersionOf(found);
+            row.Value = version != null ? version : "";
+            if (!string.IsNullOrEmpty(custom)) row.Desc = "Chosen: " + custom + (found == custom ? "" : " (not found)") + " " + use;
+            else if (found != null) row.Desc = "Found: " + found + ". " + use;
+            else row.Desc = "Not on this PC yet. Get downloads " + tool.ExeName + " from GitHub after you agree, and checks it against the release's " + Updater.SumsName + ". PolicyVice also looks for the " + tool.Name + " MSI install, App Paths and " + tool.ExeName + " next to PolicyVice.exe. Browse to choose it.";
+        }
+
+        void BrowseTool(ToolGet tool)
         {
             using (OpenFileDialog d = new OpenFileDialog())
             {
-                d.Filter = "LogVice|LogVice.exe|Programs|*.exe";
-                d.Title = "Locate LogVice";
+                d.Filter = tool.Name + "|" + tool.ExeName + "|Programs|*.exe";
+                d.Title = "Locate " + tool.Name;
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                Prefs.Set("LogVicePath", d.FileName);
+                Prefs.Set(tool.PrefName, d.FileName);
             }
             UpdateLogVice();
+        }
+
+        // Get in Settings: the same question and download as from the menu. Nothing is downloaded before the user agrees.
+        void GetToolFromSettings(ToolGet tool)
+        {
+            ToolResult res;
+            bool find;
+            using (ToolDialog d = new ToolDialog(theme, ToolContext.From(UpdateGate.Now(Program.Start.Shot != null), Program.IsAdmin), false, tool))
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                res = d.Result;
+                find = d.FindChosen;
+            }
+            if (find) BrowseTool(tool);
+            else if (res != null) { Usage.Count("get_tool"); UpdateLogVice(); }
         }
     }
 

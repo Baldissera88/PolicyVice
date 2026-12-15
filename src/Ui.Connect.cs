@@ -563,6 +563,7 @@ namespace PolicyVice
         // The Connect to a PC dialog. A PC that is read replaces what the window shows.
         void OpenConnect(string computer, bool autoStart)
         {
+            Usage.Count("connect_pc");
             if (busy) { Status("Wait until the read is done."); return; }
             using (ConnectDialog d = new ConnectDialog(theme, demo, computer, autoStart, null))
             {

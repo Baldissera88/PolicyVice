@@ -478,6 +478,7 @@ namespace PolicyVice
         void OpenPalette(string query)
         {
             if (openPalette != null) { openPalette.Activate(); return; }
+            Usage.Count("palette_open");
             PaletteForm p = new PaletteForm(theme, PaletteEntries(), CatalogEntries, query);
             openPalette = p;
             p.PlaceIn(this);
@@ -486,6 +487,7 @@ namespace PolicyVice
                 openPalette = null;
                 PaletteEntry c = p.Chosen;
                 if (c == null || c.Run == null) return;
+                Usage.Count("palette_run");
                 // After the palette is gone, so the focus lands in the window and not in a closing form.
                 try { BeginInvoke((MethodInvoker)delegate { Safe.Run(c.Run); }); }
                 catch (Exception) { }
@@ -580,6 +582,8 @@ namespace PolicyVice
             l.Add(Entry(PaletteGroups.Actions, "Read this device again", "Refresh", "F5", Glyphs.Refresh, "refresh reload read", delegate { Reload(false); }));
             if (remote != null)
                 l.Add(Entry(PaletteGroups.Actions, "Back to this PC", "Disconnect from " + remote.Computer, null, Glyphs2.Back, "disconnect remote network local", delegate { BackToThisPc(); }));
+            l.Add(Entry(PaletteGroups.Actions, "Collect diagnostics", "Zip the MDM and Intune evidence of this PC", null, Glyphs.Export, "collect diagnostics zip logs evidence support dsregcmd mdmdiagnostics", delegate { RunCollectDiagnostics(); }));
+            l.Add(Entry(PaletteGroups.Actions, "Open TrackVice", "Vice tools", null, Glyphs3.Network, "trackvice vice tools", delegate { OpenViceTool("TrackVice"); }));
             l.Add(Entry(PaletteGroups.Actions, "Connect to a PC\u2026", "Read another Windows PC over the network, read-only", null, Glyphs3.Network, "remote network computer wmi admin over the network", delegate { OpenConnect(null, false); }));
             PaletteEntry sync = Entry(PaletteGroups.Actions, "Sync with Intune", remote != null ? RemoteView.ReasonSync(remote.Computer) : "Start an MDM sync", null, Glyphs2.Sync, "mdm", delegate { Sync(); });
             sync.Enabled = live;
@@ -608,12 +612,22 @@ namespace PolicyVice
             l.Add(Entry(PaletteGroups.Actions, "Report a problem", null, null, Glyphs2.Help, "bug feedback", delegate { OpenProblem(); }));
             l.Add(Entry(PaletteGroups.Actions, "Suggest a feature", null, null, Glyphs2.Help, "idea feedback", delegate { using (FeatureDialog d = new FeatureDialog(theme)) d.ShowDialog(this); }));
             l.Add(Entry(PaletteGroups.Actions, "About PolicyVice", "And the command line", "F1", Glyphs.Info, "help version", delegate { About(); }));
-            // Pages.
+            // The layout switch.
+            if (CanSwitchLayout)
+                l.Add(Entry(PaletteGroups.Actions, LayoutSwitchText, newLayout ? "Back to the tabs and the header" : "A sidebar with pages, a top bar and a time range", null, Glyphs2.Palette, "layout new classic sidebar ui interface try", delegate { SetLayout(!newLayout, true); }));
+            // Pages. The new layout goes to the pages of the sidebar first, then to every tab.
+            if (newLayout)
+                for (int i = 0; i < ShellPlaces.All.Length; i++)
+                {
+                    string place = ShellPlaces.All[i];
+                    l.Add(Entry(PaletteGroups.Pages, "Go to " + ShellPlaces.Label(place), ShellPlaces.Sub(place, snap == null ? null : snap.Computer), "Ctrl+" + (i + 1), Glyphs2.Folder, place, delegate { ShowPlace(place); }));
+                }
             for (int i = 0; i < tabIds.Count; i++)
             {
                 string id = tabIds[i];
                 string name = tabTitles[i];
-                l.Add(Entry(PaletteGroups.Pages, "Go to " + name, null, i < 10 ? "Ctrl+" + ((i + 1) % 10) : null, Glyphs2.Folder, name, delegate { SelectTab(id); }));
+                if (newLayout && ShellPlaces.TabsOf(ShellPlaces.PlaceOfTab(id)).Length == 1) continue;
+                l.Add(Entry(PaletteGroups.Pages, "Go to " + name, null, !newLayout && i < 10 ? "Ctrl+" + ((i + 1) % 10) : null, Glyphs2.Folder, name, delegate { SelectTab(id); }));
             }
             // The pages of Settings and every setting on them.
             foreach (SettingPage sp in SettingsCatalog.Pages)
@@ -633,6 +647,8 @@ namespace PolicyVice
         // Settings, opened on a page and a setting.
         void OpenSettingsAt(string page, string setting)
         {
+            if (newLayout) { ShowSettingsPage(SettingsPageState.Make(page, setting)); return; }
+            string layoutBefore = Prefs.Get(LayoutChoice.PrefKey, null);
             using (SettingsDialog d = new SettingsDialog(theme, snap != null && !demo ? snap.Device.Get("Tenant ID") : null, page))
             {
                 d.ThemeChanged += delegate
@@ -649,6 +665,7 @@ namespace PolicyVice
                 bNames.Visible = !Governance.SignInOff;
                 UpdateAccountButton();
             }
+            FollowSavedLayout(layoutBefore);
         }
     }
 }

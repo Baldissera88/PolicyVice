@@ -4,7 +4,9 @@
 
 .DESCRIPTION
     Writes the version to PolicyVice.wxs with a new product code (the upgrade code stays the same),
-    and src/AssemblyInfo.cs, and adds an empty dated section for it at the top of CHANGELOG.md.
+    src/AssemblyInfo.cs and the build date in src/Program.cs, updates the version badge, the uninstall command
+    and the detection product code in README.md, and in CHANGELOG.md adds an empty dated section and,
+    when the file has an At a glance table, a row in it.
     It refuses a version that is not higher than the one in PolicyVice.wxs.
 
 .PARAMETER Version
@@ -56,10 +58,14 @@ if ($changelog -match ('(?m)^## PolicyVice ' + [regex]::Escape($Version) + '\s*$
     throw "CHANGELOG.md already has a section for $Version."
 }
 
+if ($wxsText -notmatch '<Product Id="([^"]+)"') {
+    throw 'No product code was found in PolicyVice.wxs.'
+}
+$oldGuid = $Matches[1]
 $guid = [guid]::NewGuid().ToString().ToUpperInvariant()
 $date = (Get-Date).ToString('d MMMM yyyy', [System.Globalization.CultureInfo]::InvariantCulture)
 
-if ($PSCmdlet.ShouldProcess('PolicyVice.wxs, src/AssemblyInfo.cs, CHANGELOG.md', "Set version $Version")) {
+if ($PSCmdlet.ShouldProcess('PolicyVice.wxs, src/AssemblyInfo.cs, src/Program.cs, README.md, CHANGELOG.md', "Set version $Version")) {
     Update-TextFile -Path 'PolicyVice.wxs' `
         -Pattern '<Product Id="[^"]*"', '^([ \t]*)Version="[^"]*"', 'DefaultVersion="[^"]*"' `
         -Replacement "<Product Id=`"$guid`"", "`${1}Version=`"$Version`"", "DefaultVersion=`"$Version.0`""
@@ -67,14 +73,31 @@ if ($PSCmdlet.ShouldProcess('PolicyVice.wxs, src/AssemblyInfo.cs, CHANGELOG.md',
         -Pattern 'AssemblyVersion\("[^"]*"\)', 'AssemblyFileVersion\("[^"]*"\)', 'AssemblyInformationalVersion\("[^"]*"\)' `
         -Replacement "AssemblyVersion(`"$Version.0`")", "AssemblyFileVersion(`"$Version.0`")", "AssemblyInformationalVersion(`"$Version`")"
 
+    Update-TextFile -Path 'src/Program.cs' `
+        -Pattern 'BuildDate = "[^"]*"' `
+        -Replacement "BuildDate = `"$date`""
+
+    $oldEsc = [regex]::Escape($oldGuid)
+    Update-TextFile -Path 'README.md' `
+        -Pattern 'alt="Version [^"]*"', 'badge/version-[0-9.]*-', ('msiexec /x \{' + $oldEsc + '\} /qn'), ('MSI product code `\{' + $oldEsc + '\}` \(version [0-9.]*\)') `
+        -Replacement "alt=`"Version $Version`"", "badge/version-$Version-", "msiexec /x {$guid} /qn", ('MSI product code `{' + $guid + '}` (version ' + $Version + ')').Replace('$', '$$')
+
     $newline = "`n"
     if ($changelog.Contains("`r`n")) {
         $newline = "`r`n"
     }
     $section = "## PolicyVice $Version$newline$newline$date.$newline$newline"
+    $glance = New-Object System.Text.RegularExpressions.Regex -ArgumentList '^\| \*\*[0-9.]+\*\* \(latest\) \|(?<h>[^|\r\n]*)\|(?<u>[^\r\n]*)$', 'Multiline'
+    $text = [System.IO.File]::ReadAllText((Join-Path -Path $PSScriptRoot -ChildPath 'CHANGELOG.md'))
+    $m = $glance.Match($text)
+    if ($m.Success) {
+        $row = "| **$Version** (latest) | |" + $m.Groups['u'].Value + $newline + "| $current |" + $m.Groups['h'].Value + "| |"
+        $text = $text.Remove($m.Index, $m.Length).Insert($m.Index, $row)
+        [System.IO.File]::WriteAllText((Join-Path -Path $PSScriptRoot -ChildPath 'CHANGELOG.md'), $text, $utf8)
+    }
     Update-TextFile -Path 'CHANGELOG.md' -Pattern '^## ' -Replacement ($section.Replace('$', '$$') + '## ')
 
     Write-Output "PolicyVice $current -> $Version, product code {$guid}"
-    Write-Output 'Changed PolicyVice.wxs, src/AssemblyInfo.cs and CHANGELOG.md.'
+    Write-Output 'Changed PolicyVice.wxs, src/AssemblyInfo.cs, src/Program.cs, README.md and CHANGELOG.md.'
     Write-Output 'Write the changes in CHANGELOG.md, then build, test and commit.'
 }

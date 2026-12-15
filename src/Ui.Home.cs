@@ -24,13 +24,15 @@ namespace PolicyVice
             // The page is only made again when it says something different, so it does not jump while the user scrolls.
             OverviewExtra extra = new OverviewExtra();
             extra.Snapshot = snap;
-            extra.Days = changeDays;
+            // The new layout shows as many days of the chart as its time range asks for, and no more than are kept.
+            extra.Days = newLayout && changeDays != null ? HomeChart.Last(changeDays, view.Range.ChartDays(changeDays.Length)) : changeDays;
             extra.Today = DateTime.Today;
             int profiles = 0, problems = 0;
             if (snap != null) { profiles = snap.IntuneProfiles.Count; foreach (IntuneProfile p in snap.IntuneProfiles) if (p.IsProblem) problems++; }
-            string sig = OverviewBuilder.Signature(o) + "|" + profiles + "," + problems + "," + (snap == null ? 0 : snap.Intune.Count + snap.Errors.Count) + "|" + (changeDays == null ? "-" : string.Join(",", Array.ConvertAll(changeDays, delegate (int d) { return d.ToString(Inv); }))) + "|" + (theme == null ? "" : theme.Name);
+            string sig = OverviewBuilder.Signature(o) + "|" + profiles + "," + problems + "," + (snap == null ? 0 : snap.Intune.Count + snap.Errors.Count) + "|" + (changeDays == null ? "-" : string.Join(",", Array.ConvertAll(changeDays, delegate (int d) { return d.ToString(Inv); }))) + "|" + (theme == null ? "" : theme.Name) + "|" + (CanSwitchLayout ? LayoutSwitchText : "") + "|" + (extra.Days == null ? 0 : extra.Days.Length);
             if (sig == overviewSignature) return;
             overviewSignature = sig;
+            overview.SetLayoutLink(CanSwitchLayout ? LayoutSwitchText : null, !newLayout, delegate { SetLayoutLater(!newLayout, true); });
             overview.Fill(o, extra, OpenLink);
         }
 
@@ -96,8 +98,13 @@ namespace PolicyVice
             Menus.Add(m, "Suggest a feature…", delegate { using (FeatureDialog d = new FeatureDialog(theme)) d.ShowDialog(this); });
             Menus.Add(m, "Tell the author you use PolicyVice…", delegate { using (TellAuthorDialog d = new TellAuthorDialog(theme)) d.ShowDialog(this); });
             Menus.Separator(m);
+            if (CanSwitchLayout)
+            {
+                Menus.Add(m, LayoutSwitchText, delegate { SetLayoutLater(!newLayout, true); });
+                Menus.Separator(m);
+            }
             Menus.Add(m, "About PolicyVice and the command line  (F1)", delegate { About(); });
-            m.Show(bHelp, new Point(bHelp.Width, bHelp.Height), ToolStripDropDownDirection.BelowLeft);
+            ShowMenuAt(m, ShellTools.Help, bHelp);
         }
 
         void OpenUrl(string url)

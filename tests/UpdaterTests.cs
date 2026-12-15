@@ -129,5 +129,193 @@ namespace PolicyVice.Tests
             T.Check(Updater.WhyNotInstall(dg, true).Contains(Updater.PolicyInstall), "says why: policy");
             pInstall = false;
         }
+
+        sealed class FakeReg : IRegSource
+        {
+            public readonly Dictionary<string, string> Values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public readonly Dictionary<string, string[]> Keys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            public List<string> Denied { get { return new List<string>(); } }
+            public string[] SubKeys(string path) { string[] k; return Keys.TryGetValue(path, out k) ? k : new string[0]; }
+            public string[] ValueNames(string path) { return new string[0]; }
+            public RegValue Get(string path, string name) { string v; return Values.TryGetValue(path + "|" + name, out v) ? new RegValue("REG_DWORD", v) : null; }
+        }
+
+        // The hardened download rules, the gate, the helper arguments with a hash, and the notes of a release.
+        public static void RunHardening()
+        {
+            Dictionary<string, string> prefs = new Dictionary<string, string>();
+            Updater.GetPref = delegate (string n) { string v; return prefs.TryGetValue(n, out v) ? v : null; };
+            Updater.SetPref = delegate (string n, string v) { if (v == null) prefs.Remove(n); else prefs[n] = v; };
+            Updater.Policy = delegate (string n) { return false; };
+            Updater.Gate = null;
+            Updater.InstallGate = null;
+            Updater.Hold = null;
+
+            // Only https to GitHub's own hosts.
+            T.Check(Updater.AllowedUrl("https://github.com/Baldissera88/PolicyVice/releases/download/v3.0.0/PolicyVice.msi"), "github.com is allowed");
+            T.Check(Updater.AllowedUrl("https://api.github.com/repos/Baldissera88/PolicyVice/releases/latest"), "api.github.com is allowed");
+            T.Check(Updater.AllowedUrl("https://objects.githubusercontent.com/x/y"), "the storage host of a release file is allowed");
+            T.Check(!Updater.AllowedUrl("http://github.com/x"), "http is refused");
+            T.Check(!Updater.AllowedUrl("https://evil.example/github.com"), "another host is refused");
+            T.Check(!Updater.AllowedUrl("https://github.com.evil.example/x"), "a host that only starts with github.com is refused");
+            T.Check(!Updater.AllowedUrl("https://evilgithubusercontent.com/x"), "a host that only ends like the storage host is refused");
+            T.Check(!Updater.AllowedUrl("https://user@github.com/x"), "a user name in the address is refused");
+            T.Check(!Updater.AllowedUrl("https://github.com:8443/x"), "another port is refused");
+            T.Check(!Updater.AllowedUrl("https://127.0.0.1/x"), "an IP address is refused");
+            T.Check(!Updater.AllowedUrl(null) && !Updater.AllowedUrl("") && !Updater.AllowedUrl("not a url"), "no address, no download");
+
+            // Redirects are checked one by one.
+            string from = "https://github.com/Baldissera88/PolicyVice/releases/download/v3.0.0/PolicyVice.msi";
+            T.Equal("https://objects.githubusercontent.com/a/b", Updater.NextUrl(from, "https://objects.githubusercontent.com/a/b"), "a redirect to the storage host is followed");
+            T.Equal("https://github.com/other", Updater.NextUrl(from, "/other"), "a relative redirect stays on the host");
+            bool threw = false;
+            try { Updater.NextUrl(from, "https://evil.example/PolicyVice.msi"); } catch (System.Net.WebException) { threw = true; }
+            T.Check(threw, "a redirect to another host stops the download");
+            threw = false;
+            try { Updater.NextUrl(from, "http://github.com/x"); } catch (System.Net.WebException) { threw = true; }
+            T.Check(threw, "a redirect to http stops the download");
+            threw = false;
+            try { Updater.NextUrl(from, ""); } catch (System.Net.WebException) { threw = true; }
+            T.Check(threw, "a redirect without an address stops the download");
+
+            // A tag that is not a plain tag, or another spelling of the repository, is not taken.
+            string odd = "{\"tag_name\":\"v3.0.0\",\"assets\":[" +
+                "{\"browser_download_url\":\"https://github.com/Baldissera88/PolicyVice/releases/download/v%2e%2e/PolicyVice.exe\"}," +
+                "{\"browser_download_url\":\"https://github.com/baldissera88/policyvice/releases/download/v3.0.0/PolicyVice.msi\"}," +
+                "{\"browser_download_url\":\"https://github.com/Baldissera88/PolicyVice/releases/download/v3.0.0/SHA256SUMS.txt\"}]}";
+            UpdateInfo o = new UpdateInfo();
+            Updater.Parse(odd, "2.3.0", o);
+            T.Check(o.ExeUrl == null && o.MsiUrl == null && o.SumsUrl != null, "only plain tags of this repository are taken");
+
+            // A release page that is not a GitHub link is not opened.
+            UpdateInfo bad = new UpdateInfo();
+            Updater.Parse("{\"tag_name\":\"v3.0.0\",\"html_url\":\"https://github.com/Baldissera88/PolicyVice/releases/tag/v3.0.0\"}", "2.3.0", bad);
+            T.Check(LaunchGuard.IsWebLink(bad.Url), "the release page is a web link");
+            T.Check(!LaunchGuard.IsWebLink("file:///C:/Windows/System32/cmd.exe") && !LaunchGuard.IsWebLink("https://github.com/x y") && !LaunchGuard.IsWebLink("https://evil.example/") && !LaunchGuard.IsWebLink("https://github.com@evil.example/"), "other links are not web links");
+            T.Equal(Updater.ReleasesUrl, LaunchGuard.WebLinkOr("javascript:alert(1)", Updater.ReleasesUrl), "a link that is not one falls back");
+
+            // The release notes: markdown without the verify block and the deployment table.
+            string body = "{\"tag_name\":\"v3.0.0\",\"body\":\"### Verify this download\\r\\n\\r\\n```\\r\\nabc  PolicyVice.msi\\r\\n```\\r\\n\\r\\n### What's new\\r\\n\\r\\n- **Item** one\\r\\n\\r\\n### Deployment\\r\\n\\r\\n| Product code | x |\"}";
+            UpdateInfo notes = new UpdateInfo();
+            Updater.Parse(body, "2.3.0", notes);
+            T.Equal("- **Item** one", notes.NotesMarkdown, "notes without the verify block and the deployment table");
+            T.Equal("\u2022 Item one", notes.Notes, "the same notes as plain text");
+
+            // The helper arguments carry the hash, and the helper reads them back.
+            string hash = new string('a', 64);
+            string args = Updater.HelperArgs(@"C:\u\PolicyVice-update-3.0.0\PolicyVice.msi", hash, @"C:\Program Files\PolicyVice\PolicyVice.exe", 42);
+            T.Equal("--apply-update msi:" + hash + " \"C:\\u\\PolicyVice-update-3.0.0\\PolicyVice.msi\" \"C:\\Program Files\\PolicyVice\\PolicyVice.exe\" 42", args, "helper arguments with a hash");
+            string[] parts = new string[] { "--apply-update", "exe:" + hash, @"C:\u\PolicyVice-update-3.0.0\PolicyVice.exe", @"C:\p\PolicyVice.exe", "7" };
+            T.Check(UpdateJob.Is(parts), "helper arguments with a hash are recognised");
+            T.Check(!new UpdateJob(parts).IsMsi && new UpdateJob(parts).Version == "3.0.0", "the helper reads the kind and the version");
+            T.Check(!UpdateJob.Is(new string[] { "--apply-update", "zip:" + hash, "a", "b", "1" }), "another kind is not a helper run");
+            T.Check(!UpdateJob.Is(new string[] { "/snapshot", "a.json" }), "/snapshot is not a helper run");
+            T.Check(Updater.HelperArgs(@"C:\a\PolicyVice.exe", hash.Substring(1), @"C:\t", 1).StartsWith("--apply-update exe \""), "a short hash is not passed on");
+
+            // The file is checked again when the helper opens it.
+            string dir = Path.Combine(Path.GetTempPath(), "policyvice-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string f = Path.Combine(dir, "PolicyVice.exe");
+                File.WriteAllText(f, "hello");
+                string good = Updater.FileHash(f);
+                using (FileStream fs = Updater.OpenChecked(f, good)) T.Check(fs.Length == 5 && fs.Position == 0, "a checked file opens at its start");
+                threw = false;
+                try { Updater.OpenChecked(f, new string('0', 64)).Dispose(); } catch (InvalidOperationException) { threw = true; }
+                T.Check(threw, "a file with another hash is not opened");
+                threw = false;
+                try { Updater.OpenChecked(f, null).Dispose(); } catch (InvalidOperationException) { threw = true; }
+                T.Check(threw, "no hash, no install");
+                File.WriteAllText(f, "changed");
+                threw = false;
+                try { Updater.OpenChecked(f, good).Dispose(); } catch (InvalidOperationException) { threw = true; }
+                T.Check(threw, "a file that changed after the check is not opened");
+                string big = Path.Combine(dir, "SHA256SUMS.txt");
+                File.WriteAllBytes(big, new byte[(int)Updater.MaxSums + 1]);
+                threw = false;
+                try { Updater.ReadSums(big); } catch (InvalidOperationException) { threw = true; }
+                T.Check(threw, "a SHA256SUMS.txt that is too large is not read");
+            }
+            finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
+
+            // After an install: still the old version.
+            T.Check(Updater.NotInstalled("3.0.0", "2.3.0") != null && Updater.NotInstalled("3.0.0", "2.3.0").Contains("3.0.0") && Updater.NotInstalled("3.0.0", "2.3.0").Contains("2.3.0"), "an install that did not change the version is said");
+            T.Check(Updater.NotInstalled("3.0.0", "3.0.0") == null && Updater.NotInstalled("3.0.0", "3.1.0") == null, "the version changed: nothing to say");
+            T.Check(Updater.NotInstalled(null, "3.0.0") == null && Updater.NotInstalled("", "3.0.0") == null, "no install was started: nothing to say");
+
+            // The gate: the window sets it, the command line never does.
+            int fetched = 0;
+            Updater.Fetch = delegate (string url) { fetched++; return "{\"tag_name\":\"v3.0.0\"}"; };
+            Updater.Gate = delegate { return "No update check in this test."; };
+            T.Equal("No update check in this test.", Updater.CheckBlocked, "the gate stops the check");
+            UpdateInfo g = Updater.Check();
+            T.Check(fetched == 0 && g.Error == "No update check in this test.", "the gate: GitHub is not asked");
+            Updater.Gate = null;
+            Updater.InstallOn = true;
+            Updater.InstallGate = delegate { return "No install here."; };
+            T.Equal("No install here.", Updater.InstallBlocked, "the install gate stops the install");
+            T.Check(!Updater.CanInstall(Updater_Release(), true), "no install through the gate");
+            Updater.InstallGate = null;
+            T.Check(Updater.InstallBlocked == null, "no gate, no block");
+            Updater.InstallOn = false;
+            Updater.Policy = delegate (string name) { return name == Updater.PolicyCheck; };
+            Updater.Gate = delegate { return "gate"; };
+            T.Check(Updater.CheckBlocked.Contains(Updater.PolicyCheck), "the policy is said before the gate");
+            Updater.Policy = delegate (string name) { return false; };
+            Updater.Gate = null;
+
+            // Collect holds checks and installs.
+            T.Check(!Updater.OnHold, "nothing holds the check");
+            Updater.Hold = delegate { return true; };
+            T.Check(Updater.OnHold, "a hold is seen");
+            Updater.Hold = delegate { throw new InvalidOperationException(); };
+            T.Check(!Updater.OnHold, "a hold that fails does not stop PolicyVice for good");
+            Updater.Hold = null;
+
+            RunGate();
+        }
+
+        static UpdateInfo Updater_Release()
+        {
+            UpdateInfo r = new UpdateInfo();
+            Updater.Parse(Release, "0.3.2", r);
+            return r;
+        }
+
+        // UpdateGate: the one definition of the places where PolicyVice does not talk to the network by itself.
+        static void RunGate()
+        {
+            UpdateContext c = new UpdateContext();
+            c.Window = true;
+            T.Check(UpdateGate.Reason(c) == null && UpdateGate.InstallReason(c) == null && UpdateGate.UsageReason(c) == null, "a plain window may check, install and count");
+            T.Check(UpdateGate.Reason(null) == UpdateGate.NoWindow && UpdateGate.Reason(new UpdateContext()) == UpdateGate.NoWindow, "the command line never checks");
+            T.Check(UpdateGate.InstallReason(new UpdateContext()) != null && UpdateGate.UsageReason(new UpdateContext()) != null, "the command line never installs and never counts");
+            c.Screenshot = true;
+            T.Check(UpdateGate.Reason(c) != null && UpdateGate.UsageReason(c) != null && UpdateGate.InstallReason(c) == null, "a screenshot run does not check or count");
+            c.Screenshot = false;
+            foreach (string place in new string[] { "WinPE", "System", "TaskSequence", "Oobe" })
+            {
+                UpdateContext x = new UpdateContext();
+                x.Window = true;
+                typeof(UpdateContext).GetField(place).SetValue(x, true);
+                T.Check(UpdateGate.Reason(x) != null && UpdateGate.InstallReason(x) != null && UpdateGate.UsageReason(x) != null, place + " stops the check, the install and usage data");
+            }
+            c.Policy = true;
+            T.Check(UpdateGate.Reason(c).Contains("DisableUpdateCheck") && UpdateGate.InstallReason(c).Contains("DisableUpdateCheck"), "the update policy stops the check and the install");
+            T.Check(UpdateGate.UsageReason(c) == null, "the update policy does not stop usage data: it has its own policy");
+
+            FakeReg reg = new FakeReg();
+            UpdateContext d = new UpdateContext();
+            UpdateGate.ReadDevice(d, reg, "ada", false, false);
+            T.Check(!d.WinPE && !d.Oobe && !d.System && !d.TaskSequence, "a normal PC is not a place");
+            reg.Keys[@"HKLM\SYSTEM\CurrentControlSet\Control"] = new string[] { "Class", "MiniNT" };
+            reg.Values[@"HKLM\SYSTEM\Setup|OOBEInProgress"] = "1";
+            UpdateGate.ReadDevice(d, reg, "ada", true, true);
+            T.Check(d.WinPE && d.Oobe && d.System && d.TaskSequence, "Windows PE, setup, SYSTEM and a task sequence are read");
+            UpdateContext u = new UpdateContext();
+            UpdateGate.ReadDevice(u, new FakeReg(), "defaultuser0", false, false);
+            T.Check(u.Oobe, "defaultuser0 is Windows setup");
+        }
     }
 }

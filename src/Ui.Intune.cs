@@ -167,7 +167,7 @@ namespace PolicyVice
                 : "Sign in (top right) to see the Intune profiles that apply to this device.";
             profiles.SetRows(list);
             int total = snap.IntuneProfiles.Count;
-            tabs.SetText(TabProfiles, total == 0 ? "Intune profiles" : list.Count == total ? "Intune profiles (" + total + ")" : "Intune profiles (" + list.Count + " of " + total + ")");
+            TabText(TabProfiles, total == 0 ? "Intune profiles" : list.Count == total ? "Intune profiles (" + total + ")" : "Intune profiles (" + list.Count + " of " + total + ")");
             profileRead.Text = IntuneState.ReadText(snap, signedIn, DateTime.UtcNow);
             bProfileShow.Enabled = profiles.Current != null && profiles.Current.MatchedSettings > 0;
             ShowProfile(profiles.Current);

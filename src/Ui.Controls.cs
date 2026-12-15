@@ -211,6 +211,173 @@ namespace PolicyVice
         protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
     }
 
+    // What a screen reader sees of a control PolicyVice paints itself: its role, state and value, and for a row of
+    // choices (tabs, segments, settings subjects, themes) each choice as an item that can be selected.
+    public sealed class PaintedAccessible : Control.ControlAccessibleObject
+    {
+        readonly Control owner;
+        readonly AccessibleRole role;
+        public Func<AccessibleStates> States;
+        public Func<string> ValueText;
+        public MethodInvoker Act;
+        public string ActName = "Press";
+        public Func<int> Count;
+        public Func<int, string> ItemName;
+        public Func<int, Rectangle> ItemBounds;
+        public Func<int, bool> ItemSelected;
+        public Action<int> Pick;
+        public AccessibleRole ItemRole = AccessibleRole.ListItem;
+        // The item the arrow keys are on, when that is not the selected one (null: the selected item has the focus).
+        public Func<int> FocusedItem;
+
+        public PaintedAccessible(Control owner, AccessibleRole role) : base(owner)
+        {
+            this.owner = owner;
+            this.role = role;
+        }
+
+        public override AccessibleRole Role
+        {
+            get { return owner.AccessibleRole != AccessibleRole.Default ? owner.AccessibleRole : role; }
+        }
+
+        public override AccessibleStates State
+        {
+            get
+            {
+                AccessibleStates s = base.State;
+                try { if (States != null) s |= States(); }
+                catch (Exception) { }
+                return s;
+            }
+        }
+
+        public override string Value
+        {
+            get
+            {
+                try { if (ValueText != null) return ValueText(); }
+                catch (Exception) { }
+                return base.Value;
+            }
+            set { base.Value = value; }
+        }
+
+        public override string DefaultAction
+        {
+            get { return Act != null ? ActName : base.DefaultAction; }
+        }
+
+        public override void DoDefaultAction()
+        {
+            if (Act != null) Safe.Run(delegate { Act(); });
+            else base.DoDefaultAction();
+        }
+
+        int Items
+        {
+            get
+            {
+                try { return Count != null ? Count() : -1; }
+                catch (Exception) { return 0; }
+            }
+        }
+
+        bool HasFocus(int i, bool on)
+        {
+            if (FocusedItem == null) return on;
+            try { return FocusedItem() == i; }
+            catch (Exception) { return on; }
+        }
+
+        public override AccessibleObject GetFocused()
+        {
+            if (FocusedItem == null || !owner.Focused) return base.GetFocused();
+            int i;
+            try { i = FocusedItem(); }
+            catch (Exception) { return base.GetFocused(); }
+            return i >= 0 && i < Items ? new Item(this, i) : base.GetFocused();
+        }
+
+        public override int GetChildCount()
+        {
+            return Count != null ? Items : base.GetChildCount();
+        }
+
+        public override AccessibleObject GetChild(int index)
+        {
+            if (Count == null) return base.GetChild(index);
+            return index >= 0 && index < Items ? new Item(this, index) : null;
+        }
+
+        sealed class Item : AccessibleObject
+        {
+            readonly PaintedAccessible list;
+            readonly int i;
+
+            public Item(PaintedAccessible list, int i)
+            {
+                this.list = list;
+                this.i = i;
+            }
+
+            bool On
+            {
+                get
+                {
+                    try { return list.ItemSelected != null && list.ItemSelected(i); }
+                    catch (Exception) { return false; }
+                }
+            }
+
+            public override string Name
+            {
+                get
+                {
+                    try { return list.ItemName != null ? AccessText.Item(list.ItemName(i), i, list.Items) : ""; }
+                    catch (Exception) { return ""; }
+                }
+                set { }
+            }
+
+            public override AccessibleRole Role { get { return list.ItemRole; } }
+            public override AccessibleObject Parent { get { return list; } }
+
+            public override AccessibleStates State
+            {
+                get
+                {
+                    AccessibleStates s = AccessibleStates.Selectable | AccessibleStates.Focusable;
+                    if (On) s |= list.ItemRole == AccessibleRole.RadioButton || list.ItemRole == AccessibleRole.CheckButton ? AccessibleStates.Checked : AccessibleStates.Selected;
+                    if (list.owner.Focused && list.HasFocus(i, On)) s |= AccessibleStates.Focused;
+                    return s;
+                }
+            }
+
+            public override Rectangle Bounds
+            {
+                get
+                {
+                    try { return list.ItemBounds != null && list.owner.IsHandleCreated ? list.owner.RectangleToScreen(list.ItemBounds(i)) : Rectangle.Empty; }
+                    catch (Exception) { return Rectangle.Empty; }
+                }
+            }
+
+            public override string DefaultAction { get { return "Select"; } }
+
+            public override void DoDefaultAction()
+            {
+                if (list.Pick != null) Safe.Run(delegate { list.Pick(i); });
+            }
+
+            public override void Select(AccessibleSelection flags)
+            {
+                if ((flags & (AccessibleSelection.TakeSelection | AccessibleSelection.AddSelection)) != 0) DoDefaultAction();
+                if ((flags & AccessibleSelection.TakeFocus) != 0) list.owner.Focus();
+            }
+        }
+    }
+
     public sealed class FlatButton : FlatControl
     {
         public string Glyph;
@@ -219,11 +386,16 @@ namespace PolicyVice
         public bool Compact;
         // No hairline at rest, for the buttons of the header.
         public bool Quiet;
+        // The most the face is high, in pixels. 0: as high as the control. The face then sits at the bottom, so a footer
+        // that grew for a long message does not make its buttons tall.
+        public int MaxFace;
 
         public FlatButton(string text, string glyph)
         {
             Text = text;
             Glyph = glyph;
+            // A screen reader announces it as a button with its text.
+            AccessibleRole = AccessibleRole.PushButton;
             Cursor = Cursors.Hand;
             Height = Dpi.S(32);
             TabStop = true;
@@ -252,7 +424,23 @@ namespace PolicyVice
         {
             base.OnTextChanged(e);
             AutoWidth();
+            // A button with only an icon gets its name from its tooltip or from the code that makes it: an icon
+            // character means nothing to a screen reader.
+            if (!string.IsNullOrEmpty(Text)) AccessibleName = Text;
+            else if (AccessText.OnlyIcon(AccessibleName)) AccessibleName = null;
             Invalidate();
+        }
+
+        // A button that is hidden or turned off under the mouse gets no mouse-leave, and must not come back lit.
+        protected override void OnVisibleChanged(EventArgs e) { if (!Visible) Unlight(); base.OnVisibleChanged(e); }
+        protected override void OnEnabledChanged(EventArgs e) { if (!Enabled) Unlight(); Invalidate(); base.OnEnabledChanged(e); }
+
+        void Unlight()
+        {
+            hover = false;
+            down = false;
+            glow = 0f;
+            if (glowTween != null) glowTween.Snap(0f);
         }
 
         // 0 at rest, 1 under the pointer. Eases, so a button does not flip between the two.
@@ -278,7 +466,8 @@ namespace PolicyVice
         {
             Graphics g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : T.Bg);
-            RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            int top = MaxFace > 0 && Height > MaxFace ? Height - MaxFace : 0, fh = Height - top;
+            RectangleF r = new RectangleF(0.5f, top + 0.5f, Width - 1.5f, fh - 1.5f);
             Color fg = T.Text;
             float rad = Dpi.S(8);
             if (Primary)
@@ -299,17 +488,17 @@ namespace PolicyVice
             int x = Dpi.S(Compact ? 10 : 14);
             if (HasGlyph)
             {
-                Rectangle gr = new Rectangle(x - Dpi.S(2), 0, Dpi.S(20), Height);
+                Rectangle gr = new Rectangle(x - Dpi.S(2), top, Dpi.S(20), fh);
                 TextRenderer.DrawText(g, Glyph, Fonts.Icons, gr, Checked && !Primary ? T.Accent : fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 x += Dpi.S(24);
             }
             if (!string.IsNullOrEmpty(Text))
             {
-                Rectangle tr = new Rectangle(x, 0, Width - x, Height);
-                if (!HasGlyph) tr = new Rectangle(0, 0, Width, Height);
+                Rectangle tr = new Rectangle(x, top, Width - x, fh);
+                if (!HasGlyph) tr = new Rectangle(0, top, Width, fh);
                 TextRenderer.DrawText(g, Text, Fonts.Ui, tr, fg, (HasGlyph ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             }
-            if (Focused && ShowFocusCues) Shapes.Stroke(g, new RectangleF(1.5f, 1.5f, Width - 3.5f, Height - 3.5f), rad, T.Accent, 1.5f);
+            if (Focused && ShowFocusCues) Shapes.Stroke(g, new RectangleF(1.5f, top + 1.5f, Width - 3.5f, fh - 3.5f), rad, T.Accent, 1.5f);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -379,6 +568,7 @@ namespace PolicyVice
         {
             Height = Dpi.S(38);
             Cursor = Cursors.Hand;
+            TabStop = true;
         }
 
         public void SetTabs(params string[] names)
@@ -405,8 +595,53 @@ namespace PolicyVice
                 if (value == selected) return;
                 selected = value;
                 Invalidate();
+                if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
                 if (SelectedChanged != null) SelectedChanged(this, EventArgs.Empty);
             }
+        }
+
+        // Left and Right go to the tab beside, Home and End to the first and last; Ctrl+Tab in the window does the same.
+        protected override bool IsInputKey(Keys keyData)
+        {
+            Keys k = keyData & Keys.KeyCode;
+            return k == Keys.Left || k == Keys.Right || k == Keys.Home || k == Keys.End || base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int to = -1;
+            if (e.Modifiers == Keys.None)
+            {
+                if (e.KeyCode == Keys.Left) to = KeyNav.Step(tabs.Count, selected, NavKey.Previous, false);
+                else if (e.KeyCode == Keys.Right) to = KeyNav.Step(tabs.Count, selected, NavKey.Next, false);
+                else if (e.KeyCode == Keys.Home) to = KeyNav.Step(tabs.Count, selected, NavKey.First, false);
+                else if (e.KeyCode == Keys.End) to = KeyNav.Step(tabs.Count, selected, NavKey.Last, false);
+            }
+            if (to >= 0) { Selected = to; e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        // The next or the previous tab, round from the last to the first: Ctrl+Tab and Ctrl+Shift+Tab.
+        public void Cycle(bool forward)
+        {
+            int to = KeyNav.Step(tabs.Count, selected, forward ? NavKey.Next : NavKey.Previous, true);
+            if (to >= 0) Selected = to;
+        }
+
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+        protected override AccessibleObject CreateAccessibilityInstance()
+        {
+            PaintedAccessible a = new PaintedAccessible(this, AccessibleRole.PageTabList);
+            a.ItemRole = AccessibleRole.PageTab;
+            a.Count = delegate { return tabs.Count; };
+            a.ItemName = delegate (int i) { return tabs[i]; };
+            a.ItemBounds = delegate (int i) { return i < hits.Count ? hits[i] : Rectangle.Empty; };
+            a.ItemSelected = delegate (int i) { return i == selected; };
+            a.Pick = delegate (int i) { Selected = i; };
+            a.ValueText = delegate { return selected >= 0 && selected < tabs.Count ? tabs[selected] : ""; };
+            return a;
         }
 
         int Total(bool compact, int pad)
@@ -449,6 +684,7 @@ namespace PolicyVice
                 Rectangle r = new Rectangle(rects[i].X - shift, 0, rects[i].Width, Height);
                 hits.Add(r);
                 if (i == hot && i != selected) Shapes.Fill(g, new RectangleF(r.X, Dpi.S(4), r.Width, Height - Dpi.S(10)), Dpi.S(5), T.Hover);
+                if (i == selected && Focused && ShowFocusCues) Shapes.Stroke(g, new RectangleF(r.X + 1.5f, Dpi.S(4) + 0.5f, r.Width - 3f, Height - Dpi.S(10)), Dpi.S(5), T.Accent, 2f);
                 TextRenderer.DrawText(g, TabName(i, compact), f, new Rectangle(r.X, 0, r.Width, Height - Dpi.S(4)), i == selected ? T.Text : T.Text2, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 if (i == selected) Shapes.Fill(g, new RectangleF(r.X + Dpi.S(10), Height - Dpi.S(5), r.Width - Dpi.S(20), Dpi.S(3)), Dpi.S(1.5f), T.Accent);
             }
@@ -482,19 +718,43 @@ namespace PolicyVice
         }
     }
 
-    static class Native
-    {
-        [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-        public static extern int SetWindowTheme(IntPtr hWnd, string appName, string idList);
-    }
-
     public sealed class Column<T>
     {
         public string Header;
         public Func<T, string> Text;
         public int Width;
-        public bool Fill;
         public bool Mono;
+        // Aligns the column to the right, for numbers, times and durations.
+        bool right;
+        public bool Right
+        {
+            get { return right; }
+            set
+            {
+                right = value;
+                if (GridColumn == null) return;
+                GridColumn.DefaultCellStyle.Alignment = value ? DataGridViewContentAlignment.MiddleRight : DataGridViewContentAlignment.NotSet;
+                GridColumn.HeaderCell.Style.Alignment = value ? DataGridViewContentAlignment.MiddleRight : DataGridViewContentAlignment.NotSet;
+            }
+        }
+        // Sorts by this text instead of the shown one, for example seconds for a duration.
+        public Func<T, string> SortKey;
+        internal DataGridViewColumn GridColumn;
+        bool fill;
+
+        // The column takes a share of the width that is left. It can be set after the column was added.
+        public bool Fill
+        {
+            get { return fill; }
+            set
+            {
+                fill = value;
+                if (GridColumn == null) return;
+                GridColumn.AutoSizeMode = value ? DataGridViewAutoSizeColumnMode.Fill : DataGridViewAutoSizeColumnMode.NotSet;
+                if (value) GridColumn.FillWeight = Width;
+                GridColumn.MinimumWidth = Dpi.S(value ? ColumnFit.FillFloor(Width) : 40);
+            }
+        }
         // Draws the text as a small pill. Gives 0 for no pill, 1 amber, 2 red, 3 green, 4 the accent, 5 grey.
         public Func<T, int> Pill;
 
@@ -532,6 +792,7 @@ namespace PolicyVice
             }
             catch (Exception) { }
             Grid.ClipboardCopyMode = DataGridViewClipboardCopyMode.Disable;
+            Grid.HandleCreated += delegate { Draw.ScrollTheme(Grid, theme); };
             Grid.KeyDown += delegate (object s, KeyEventArgs e)
             {
                 if (e.Control && e.KeyCode == Keys.C)
@@ -606,8 +867,8 @@ namespace PolicyVice
                     Color c = ForeColor(rows[e.RowIndex]);
                     if (!c.IsEmpty)
                     {
-                        e.CellStyle.ForeColor = c;
-                        e.CellStyle.SelectionForeColor = c;
+                        e.CellStyle.ForeColor = Theme.Readable(c, theme.Card);
+                        e.CellStyle.SelectionForeColor = Theme.Readable(c, theme.AccentSoft);
                     }
                 }
                 catch (Exception) { }
@@ -693,8 +954,6 @@ namespace PolicyVice
             }
         }
 
-        void GridHandle(object sender, EventArgs e) { ThemeScrollbars(); }
-
         void RaiseSelection()
         {
             try { if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty); }
@@ -773,9 +1032,12 @@ namespace PolicyVice
             {
                 col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
                 col.FillWeight = c.Width;
+                col.MinimumWidth = Dpi.S(ColumnFit.FillFloor(c.Width));
             }
             if (c.Mono) col.DefaultCellStyle.Font = Fonts.Mono;
             Grid.Columns.Add(col);
+            c.GridColumn = col;
+            if (c.Right) c.Right = true;
         }
 
         public Column<T> Col(string header, int width, Func<T, string> text)
@@ -795,7 +1057,9 @@ namespace PolicyVice
             T keep = Current;
             rows = list ?? new List<T>();
             Sort();
-            Grid.RowCount = 0;
+            // Rows.Clear is what RowCount = 0 does in .NET; Mono removes the rows one at a time instead, which with
+            // 50,000 events took minutes.
+            Grid.Rows.Clear();
             Grid.RowCount = rows.Count;
             Grid.Invalidate();
             if (keep != null && rows.Contains(keep)) Select(keep);
@@ -805,7 +1069,7 @@ namespace PolicyVice
         void Sort()
         {
             if (sortCol < 0 || sortCol >= columns.Count) return;
-            Func<T, string> f = columns[sortCol].Text;
+            Func<T, string> f = columns[sortCol].SortKey ?? columns[sortCol].Text;
             bool desc = sortDesc;
             List<KeyValuePair<string, T>> keyed = new List<KeyValuePair<string, T>>(rows.Count);
             foreach (T r in rows)
@@ -877,19 +1141,9 @@ namespace PolicyVice
             catch (Exception) { }
         }
 
-        // Scrollbars in the colours of the theme where Windows can do that (Windows 10 and later).
-        void ThemeScrollbars()
-        {
-            try { if (Grid.IsHandleCreated) Native.SetWindowTheme(Grid.Handle, theme.IsDark ? "DarkMode_Explorer" : "Explorer", null); }
-            catch (Exception) { }
-        }
-
         public void ApplyTheme(Theme t)
         {
             theme = t;
-            Grid.HandleCreated -= GridHandle;
-            Grid.HandleCreated += GridHandle;
-            ThemeScrollbars();
             Grid.BackgroundColor = t.Card;
             Grid.GridColor = t.Divider;
             Grid.DefaultCellStyle.BackColor = t.Card;
@@ -906,6 +1160,9 @@ namespace PolicyVice
             Grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = t.Text2;
             Grid.ColumnHeadersDefaultCellStyle.Font = Fonts.UiSemibold;
             Grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(Dpi.S(6), 0, Dpi.S(4), 0);
+            // A header stays on one line: two lines do not fit the header row.
+            Grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+            Draw.ScrollTheme(Grid, t);
             Grid.Invalidate();
         }
 
