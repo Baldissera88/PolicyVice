@@ -71,6 +71,7 @@ namespace PolicyVice
                 case "lookup": page = new LookupDialog(theme, snap, o.Select); break;
                 case "palette": OpenPalette(o.Select); break;
                 case "connect": page = new ConnectDialog(theme, true, DemoDevices.ProblemName, false, o.Select); break;
+                default: page = ShotPage(o.Page, o.Select); break;
             }
             if (page != null)
             {

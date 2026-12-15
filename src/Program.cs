@@ -239,6 +239,7 @@ namespace PolicyVice
                         int w, h;
                         if (wh.Length == 2 && int.TryParse(wh[0], out w) && int.TryParse(wh[1], out h)) Start.Size = new System.Drawing.Size(w, h);
                     }
+                    else if (StartExtras.Take(args, ref i)) { }
                     else rest.Add(args[i]);
                 }
                 args = rest.ToArray();
@@ -291,6 +292,7 @@ namespace PolicyVice
             AppDomain.CurrentDomain.UnhandledException += delegate (object sender, UnhandledExceptionEventArgs e)
             {
                 Exception ex = e.ExceptionObject as Exception;
+                UsageHooks.Crashed(ex);
                 // Also on stderr, so a run without a person to press OK still says what happened.
                 try { Console.Error.WriteLine(ex != null ? ex.ToString() : "Unknown error"); } catch (Exception) { }
                 MessageBox.Show(ex != null ? ex.ToString() : "Unknown error", "PolicyVice", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -311,9 +313,11 @@ namespace PolicyVice
             try { Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException); } catch (Exception) { }
             Application.ThreadException += delegate (object sender, System.Threading.ThreadExceptionEventArgs e)
             {
+                UsageHooks.Crashed(e.Exception);
                 if (Safe.Reporter != null) Safe.Report(e.Exception);
                 else MessageBox.Show(e.Exception.Message, "PolicyVice", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
+            UsageHooks.Begin();
             string open = null;
             bool demo = false;
             foreach (string a in args)

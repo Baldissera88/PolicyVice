@@ -128,6 +128,7 @@ namespace PolicyVice
             theme = Theme.Named(Program.ThemeOverride ?? Theme.SavedName());
             ApplyTheme();
             UpdateAccountButton();
+            WireOffline();
             tabs.SelectedChanged += Safe.Wrap(delegate { ShowView(); });
             if (!Prefs.GetBool("OpenOnOverview", true) && Program.Start.Shot == null) tabs.Selected = TabSettings;
             ShowView();
@@ -138,59 +139,9 @@ namespace PolicyVice
                 if (Program.Start.Computer != null) ConnectFromCommandLine(Program.Start.Computer);
                 else if (openFile != null) OpenSnapshot(openFile);
                 else Reload(false);
-                // A screenshot run makes no update check.
-                if (!demo && Program.Start.Shot == null) StartUpdateCheck();
+                StartUpdates();
+                StartUsage();
             });
-        }
-
-        // ---------- updates ----------
-
-        System.Windows.Forms.Timer updateTimer;
-
-        // First check a few seconds after the window opens, then every few hours while it stays open.
-        void StartUpdateCheck()
-        {
-            Updater.CleanUp(Program.Location);
-            System.Windows.Forms.Timer first = new System.Windows.Forms.Timer();
-            first.Interval = Updater.FirstCheckSeconds * 1000;
-            first.Tick += Safe.Wrap(delegate
-            {
-                first.Stop();
-                first.Dispose();
-                RunUpdateCheck();
-                updateTimer = new System.Windows.Forms.Timer();
-                updateTimer.Interval = Updater.RepeatHours * 3600 * 1000;
-                updateTimer.Tick += Safe.Wrap(delegate { RunUpdateCheck(); });
-                updateTimer.Start();
-            });
-            first.Start();
-        }
-
-        void RunUpdateCheck()
-        {
-            if (Updater.CheckBlocked != null || !Updater.DueAt(DateTime.UtcNow)) return;
-            Updater.CheckAsync(delegate (UpdateInfo r)
-            {
-                try { BeginInvoke((MethodInvoker)delegate { UpdateChecked(r); }); }
-                catch (Exception) { }
-            });
-        }
-
-        void UpdateChecked(UpdateInfo r)
-        {
-            if (r != null && r.Publishing && r.Error == null) { Status("PolicyVice " + r.Latest + " is being published. It is offered when the release is complete."); return; }
-            if (r == null || !r.Newer || r.Error != null) return;
-            // Do not take the place of the message about administrator rights.
-            if (banner.Visible) { Status("PolicyVice " + r.Latest + " is available. Settings > Updates shows what is new."); return; }
-            Banner("PolicyVice " + r.Latest + " is available. You have " + AppInfo.Version + ".", false, "Update");
-        }
-
-        void ShowUpdate()
-        {
-            UpdateInfo r = Updater.Last;
-            if (r == null || !r.Newer) return;
-            using (UpdateDialog d = new UpdateDialog(theme, r)) d.ShowDialog(this);
-            if (bannerAction == "Update" && !Updater.CanInstall(r, Updater.IsInstalled(Program.Location))) Banner(null, false, null);
         }
 
         // ---------- building ----------
@@ -1405,19 +1356,6 @@ namespace PolicyVice
             return m;
         }
 
-        ContextMenuStrip LogViceMenu()
-        {
-            ContextMenuStrip m = NewMenu();
-            Item(m, "MDM events (Admin)", delegate { OpenInLogVice(LogViceLink.MdmAdmin); });
-            Item(m, "MDM events (Operational)", delegate { OpenInLogVice(LogViceLink.MdmOperational); });
-            Item(m, "Intune Management Extension logs", delegate { OpenInLogVice(LogViceLink.ImeLogs()); });
-            Item(m, "Group Policy events", delegate { OpenInLogVice(LogViceLink.GroupPolicy); });
-            Item(m, "Entra ID (AAD) events", delegate { OpenInLogVice(LogViceLink.Aad); });
-            m.Items.Add(new ToolStripSeparator());
-            Item(m, "Locate LogVice…", delegate { LocateLogVice(); });
-            return m;
-        }
-
         void SettingExtras(ContextMenuStrip m, PolicySetting p)
         {
             Menus.Add(m, "Copy value", delegate { Menus.Copy(p.Value); });
@@ -1438,11 +1376,6 @@ namespace PolicyVice
         }
 
         // ---------- actions ----------
-
-        void OpenInLogVice(params string[] targets)
-        {
-            OpenInLogViceAt(targets, null, null);
-        }
 
         void RestartElevated()
         {
@@ -1532,18 +1465,6 @@ namespace PolicyVice
                 if (d.DaysChanged && snapFile == null) Reload(false);
                 bNames.Visible = !Governance.SignInOff;
                 UpdateAccountButton();
-            }
-        }
-
-        string LocateLogVice()
-        {
-            using (OpenFileDialog d = new OpenFileDialog())
-            {
-                d.Filter = "LogVice|LogVice.exe|Programs|*.exe";
-                d.Title = "Locate LogVice";
-                if (d.ShowDialog(this) != DialogResult.OK) return null;
-                Prefs.Set("LogVicePath", d.FileName);
-                return d.FileName;
             }
         }
 
