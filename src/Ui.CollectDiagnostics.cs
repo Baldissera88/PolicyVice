@@ -24,6 +24,9 @@ namespace PolicyVice
         // Opens log files in LogVice. Set by the caller; the button is hidden while it is null.
         public Func<string[], bool> OpenLogs;
 
+        // The demo has no PC to read: Collect plays a made-up run and makes no zip.
+        public bool Demo;
+
         // snap: the snapshot of this PC as shown now, or null to read it again. unavailable: why nothing can be collected, or null.
         public CollectDiagnosticsForm(Theme t, Snapshot snap, string unavailableReason) : base("Collect diagnostics", t)
         {
@@ -68,6 +71,7 @@ namespace PolicyVice
                 Say("Stopping", "Finishing the part that is running.");
                 return;
             }
+            if (Demo) { PlayDemo(false, false); return; }
             Cleanup();
             work = Path.Combine(Path.GetTempPath(), "PolicyVice-diag-" + Guid.NewGuid().ToString("N"));
             try { DiagnosticsPack.MakePrivateFolder(work); }
@@ -91,6 +95,42 @@ namespace PolicyVice
             worker = new Thread(delegate () { Work(folder, c, snap); });
             worker.IsBackground = true;
             worker.Start();
+        }
+
+        // The made-up run of the demo, and for screenshots (--select running shows it half way).
+        public void PlayDemo(bool stopHalfway, bool finishAtOnce)
+        {
+            string[] steps = { "Reading this PC", "Saving the device report", "Exporting the MDM event logs", "Running dsregcmd /status", "Running the MDM diagnostics tool", "Writing the zip" };
+            running = true;
+            bStart.Text = "Cancel";
+            bStart.Invalidate();
+            bSave.Visible = bLogs.Visible = false;
+            busy.Running = true;
+            int at = 0;
+            Say("Collecting", steps[0]);
+            if (stopHalfway) { at = 4; Say("Collecting", steps[at]); return; }
+            MethodInvoker done = delegate
+            {
+                running = false;
+                busy.Running = false;
+                bStart.Text = "Collect again";
+                bStart.Invalidate();
+                Say("Done (demo)", "9 files, 4.2 MB. 1 part was left out: see " + DiagnosticsPack.NotesName + " in the zip. This is made-up data: the demo makes no zip. " + DiagnosticsPack.NotMasked);
+                bSave.Visible = true;
+                bLogs.Visible = OpenLogs != null;
+            };
+            if (finishAtOnce) { done(); return; }
+            System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+            t.Interval = 700;
+            t.Tick += Safe.Wrap(delegate
+            {
+                at++;
+                if (running && at < steps.Length) { Say("Collecting", steps[at]); return; }
+                t.Stop();
+                t.Dispose();
+                if (running) done();
+            });
+            t.Start();
         }
 
         void Progress(string text)
@@ -176,6 +216,7 @@ namespace PolicyVice
 
         void SaveZip()
         {
+            if (Demo) { Say("Demo", "The demo made no zip, so there is nothing to save."); return; }
             if (zip == null || !File.Exists(zip)) return;
             using (SaveFileDialog d = new SaveFileDialog())
             {

@@ -647,6 +647,7 @@ namespace PolicyVice
         // Settings, opened on a page and a setting.
         void OpenSettingsAt(string page, string setting)
         {
+            Usage.Count("settings");
             if (newLayout) { ShowSettingsPage(SettingsPageState.Make(page, setting)); return; }
             string layoutBefore = Prefs.Get(LayoutChoice.PrefKey, null);
             using (SettingsDialog d = new SettingsDialog(theme, snap != null && !demo ? snap.Device.Get("Tenant ID") : null, page))

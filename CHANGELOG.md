@@ -1,5 +1,104 @@
 # Changelog
 
+All versions of PolicyVice, newest first.
+
+### At a glance
+
+| Version | Highlights | Upgrade |
+|---|---|---|
+| **3.0.0** (latest) | An optional new layout with a sidebar, Home, Reports and a command palette, one update window that shows each step, What's new after an update, anonymous usage data that is off until you turn it on, Vice tools, and Collect diagnostics | Run the MSI, or select Install in the banner when PolicyVice says a new version is out. It replaces every earlier version |
+| 2.3.0 | A Devices tab with every device in Intune, and Connect to a PC over the network | |
+| 2.2.0 | Sign in with your browser (single sign-on), with a code as the fallback, and the SignInMethod policy | |
+| 2.1.1 | Details text scrolls with the page, and long lines in the evidence box wrap | |
+| 2.1.0 | Names that stay names, owners of policy values, Ctrl+K search, a new look, the device report, What's new and a security review | |
+| 2.0.0 | The Vice look with themes, Intune sign-in with the profile of each setting, Overview, history, lookup, Copy for ticket and administrator policies | |
+| 0.3.2 | The MSI installs again (error 2613) | |
+| 0.3.1 | The MSI closes a running PolicyVice before it upgrades | |
+| 0.3.0 | Friendly names instead of IDs and codes, with an optional read-only sign-in | |
+| 0.2.0 | Intune apps and scripts, the Device tab, the Policy CSP catalog, Sync and exact conflict detection | |
+| 0.1.0 | First version: settings with their source, findings, Watch, snapshots, compare, reports and the demo | |
+
+![PolicyVice in the new layout](docs/images/policyvice-new-home.png)
+
+## PolicyVice 3.0.0
+
+15 December 2026.
+
+| | |
+|---|---|
+| Product code | `{CD887868-C188-4C5B-92A9-EF36958E8105}` |
+| Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (unchanged) |
+| Files | `PolicyVice.msi`, `PolicyVice.exe`, `SHA256SUMS.txt` |
+
+PolicyVice 3.0.0 has an optional new layout with a sidebar and a command palette, a new way to update, anonymous usage data that is off until you turn it on, and Collect diagnostics. It follows the layout and the updates of LogVice 3.0.0 and TrackVice 3.0.0. The classic layout is still the default.
+
+### New layout (optional)
+
+- **A second layout beside the classic one.** The sidebar has **Home**, **Policies**, **Intune**, **Events**, **This PC**, **Devices** and **Reports**, a **Vice tools** group, and **Settings**, **Help** and a fold button at the bottom. Policies holds Settings, Policy registry, ADMX and Access denied. Intune holds Intune profiles, Intune apps and scripts and Enrollments. Events holds MDM events and Changes. This PC is the Device tab, and it takes the name of the PC when you read another PC over the network. The tabs of a page are a strip under the page head, and all 12 tabs are there.
+- **A top bar** has Back and Forward, the search box (Ctrl+K), the source (this PC, a PC over the network, a snapshot file or the demo) and a time range of 24 hours, 3, 7, 30 or 90 days. The range sets how far back Home, Events and Changes look. When it is wider than the days that were read, the page says "Read 7 days" instead of showing less without a word.
+- **Home** is the Overview in the new frame: one line on what needs attention, the counts, what needs a look, since last time, the changes of the last 7 days and the device. **Reports** has a card for each export: Device report, HTML report, Settings as CSV, Snapshot, Copy for ticket and Collect diagnostics. A card that cannot work says why, for example when a PC over the network is shown.
+- **Keys.** Ctrl+1 to Ctrl+7 go to the pages, Ctrl+Tab and Ctrl+PageDown to the next tab of a page, Ctrl+Shift+Tab and Ctrl+PageUp to the one before, Alt+Home to Home, and Ctrl+B folds the sidebar to icons. It folds by itself in a window narrower than 1000 pixels. Alt+Left and Alt+Right are still Back and Forward.
+- **How to switch.** Select **Try the new layout** at the top of the Overview, or in the Help menu, or turn on Settings > **Appearance** > **Use the new layout**, or use Ctrl+K. **Switch to the classic layout** in the same places switches back. A switch needs no restart and reads nothing again: the same views are shown in the other frame, with the same selections and filters. PolicyVice remembers your choice.
+- **The classic layout stays the default and is unchanged**, apart from the fixes below. `--layout new` or `--layout classic` choose the layout for one run, and `--fold`, `--range` and `--scale` are new too.
+- **Policy.** The new policy **Layout of the PolicyVice window** (`Layout`, Classic or New) fixes the layout for everyone, shows no switch and ignores `--layout`. `policy/PolicyVice.admx` and `en-US/PolicyVice.adml` are now revision 1.1.
+- **Command palette.** Ctrl+K and Ctrl+P open it in both layouts, and it also finds the pages, the layout switch, Collect diagnostics and the Vice tools.
+- **Settings in the window.** In the new layout, Settings is a page of the window, not a dialog. It applies a change at once, and Back leaves it.
+
+### Updates
+
+- **One update window.** **Updating PolicyVice** shows the steps (downloading, checking, closing PolicyVice, installing, starting again) with a moving bar. A failed update says why, shows where `install.log` is, and has **Retry**, **Show the log** and **Release page**. When an update was started but PolicyVice is still the old version, it says so at the next start, with the likely cause.
+- **What's new, once, after an update.** The notes of the versions since the last one this PC showed, drawn with headings, bullets, bold, `code` and links. A new install shows nothing. **Settings > Updates > What's new** shows them again, and the update window shows the notes of the release before you install it.
+- **Safer downloads.** The files go to `%LOCALAPPDATA%\PolicyVice\Updates` and are checked against `SHA256SUMS.txt`, and checked again, locked, just before the installer runs. PolicyVice only downloads from GitHub's own hosts, does not follow a redirect to anywhere else, and does not offer pre-releases.
+- **One list of quiet places.** The update check, the install and usage data all read the same one. They do nothing on the command line, in Windows PE, as SYSTEM, during Windows setup or the Enrollment Status Page, while a task sequence runs, and in a screenshot run. `DisableUpdateCheck` and `DisableUpdateInstall` work as before.
+- **Waits when it must.** An update waits while Collect diagnostics runs. The first check is 8 seconds after PolicyVice opens, then every 6 hours.
+- The update to 3.0.0 itself still shows the old update window, because the version you have runs it. From the next update you see the new one.
+
+### Usage data (off until you turn it on)
+
+- **Anonymous usage data**, once a day, so the author can see how many people use PolicyVice, on which versions and Windows builds, and which features matter. It is **off** until you turn it on. PolicyVice asks once, in a window of its own, about 4 seconds after it opens; closing the window is the same as **No thanks**. Change the answer in **Settings > Data and privacy**.
+- **What is sent**: the version, the Windows build and version, the .NET release, the theme, the language of the window, MSI or exe, which features you used and how often, and the type of a crash with the names of PolicyVice's own functions. **Never** the name of a PC, user, tenant or device, a policy name or value, an address, a serial number, a path or a line of a log. A message can only hold names from a fixed list, and every value is cut down to letters, digits and a few signs.
+- **See it first.** **Settings > Data and privacy > What is sent** shows the next message exactly as it is sent, with the install ID and a button to copy the text.
+- **Where it goes**: Azure Application Insights in the EU, over HTTPS. The address is not stored. Data is kept for 90 days. The install ID is a random number that is deleted when you turn usage data off.
+- **Only the PolicyVice window sends.** The command line, including `/snapshot`, which TrackVice runs, never counts and never sends. Neither do screenshot runs, SYSTEM, Windows PE, setup and the Enrollment Status Page, and task sequences.
+- **Policy.** The new policy **Turn off usage data** (`DisableUsageData` = 1) hides the question and the setting and forces it off. No policy turns it on.
+- PRIVACY.md, the README and the texts in Settings and Help now say what is sent. Earlier they said that PolicyVice has no telemetry.
+
+### Vice tools
+
+- **LogVice and TrackVice** are a group in the sidebar and the LogVice menu, and have a **Vice tools** page in Settings. Each shows its version, or "not on this PC yet". **Get** downloads it from its GitHub release after you press it, checks it against `SHA256SUMS.txt` and starts nothing before the check. It is not offered with `DisableUpdateCheck`, as SYSTEM, in Windows PE, setup or a task sequence.
+- **Open TrackVice** starts it with the theme of PolicyVice. **Open in LogVice** also passes the theme, and still passes the time and the text only to LogVice 2 or later. PolicyVice never passes a layout.
+- The settings page that was called LogVice is now called Vice tools. Its id is unchanged, so saved searches still work.
+
+### Collect diagnostics
+
+- **One zip of what a helpdesk needs for a policy problem**, from this PC: the PolicyVice snapshot, the device report and a CSV of the settings, the MDM admin and operational event logs, the Intune Management Extension logs and registry keys, `dsregcmd /status` and the MDM diagnostics cab. It is on the Reports page, in the palette and in the Vice tools menu.
+- It shows what it is doing, can be cancelled, and then offers **Save zip** and **Open in LogVice**. A part that cannot be read, for example without administrator rights, is left out and named in `diagnostics-notes.txt` in the zip. The zip is limited to 60 MB, is made in a private folder and is deleted when you close the window.
+- **The zip is not masked.** It has device and user names, policy values and logs as they are, and the window says so: look at it before you send it. PolicyVice sends nothing. It is off for a PC over the network and for a snapshot file, with the reason.
+
+### Settings
+
+- **Appearance** is a new subject with the theme, the layout, the time range the pages start with and the sidebar. **Changed** lists every setting you changed, **Reset** is on each setting and on each page, and a setting a policy fixes says **Locked by policy**.
+- **Settings file.** Export and import the settings that have a default, for example to move them to another PC. The sign-in, the usage data choice and the install ID are never in it, and a value a policy fixes is not imported.
+- **Data and privacy** has **Share usage data** and **What is sent**. The row "What PolicyVice sends" lists the update check, the sign-in and usage data.
+- The Settings page and the search remember where you were, and Esc clears the search.
+
+### Lost connection
+
+- When PolicyVice cannot reach Microsoft Graph, it says "No connection, showing what was read at 10:42", with **Retry**, instead of an empty page, and tries again by itself when the network comes back. A PC that does not answer over the network is not a lost connection: that says "PC not reachable" and keeps the reasons it had. `--offline` shows the bar in a screenshot.
+
+### Other changes
+
+- **Scroll bars** in the colours of the theme on the pages, the palette and the update windows, with smooth touchpad and fine wheel scrolling. The grids keep the Windows scroll bar.
+- **Selected and hovered rows** keep a readable contrast in all themes.
+- **A narrow window**: rows, settings and buttons wrap and fold instead of being cut off.
+- **Screen readers**: the new controls have names and roles and can be used with the keyboard.
+- **Intune apps and scripts**: an app that a newer app replaces shows "Replaced by a newer app" instead of an error. Dates and times with dots or dashes, as in Danish Windows, are read day first, and a log message that repeats a marker many times is read much faster.
+- **Command line**: `--layout`, `--fold`, `--range`, `--scale` and `--offline`. `/snapshot` is exactly as before, with no window, no question and no update check. TrackVice still runs it the same way.
+- **Screenshots**: `--page` has a page for every page of the window, with made-up names only and Windows paths. See docs/RELEASE.md.
+- Usage counts for starts, pages, Settings, Look up, sign-in, the demo and the exports.
+- Tests for the layout, the keys, the updater, the usage data, the Vice tools, Collect diagnostics, the lost connection, the Settings file, the scroll maths and the command line that TrackVice uses.
+- `release-check.sh` checks the versions, the changelog, Linux paths in pictures and words that must not be in the repository before a release.
+
 ## PolicyVice 2.3.0
 
 3 December 2026.

@@ -5,8 +5,13 @@ namespace PolicyVice
     using System.Windows.Forms;
 
     // Screenshots for the README and the release notes: PolicyVice.exe --demo --shot <file> [--size WxH] [--page <name>] [--select <text>] [--tab <n or id>]
-    // Pages: about, settings (--select picks the subject), help, account (the account menu), lookup (--select is the search),
-    // help-problem, help-feature, help-author, update, connect (Connect to a PC, --select progress or error shows those states).
+    // Pages: about, settings (--select picks the subject; with --layout new it is the page inside the window), help, account (the account menu),
+    // lookup (--select is the search), help-problem, help-feature, help-author, update (a made-up newer release), whatsnew, palette,
+    // collect (Collect diagnostics, a made-up run; --select running stops half way), usage-ask (the question), usage (What is sent),
+    // tool-get, tool-progress, tool-failed, tool-pe, tool-deploying, trackvice-get (the Vice tools windows),
+    // connect (Connect to a PC, --select progress or error shows those states).
+    // With --layout new: home, policies, intune, events, thispc, devices and reports show that page of the sidebar (--tab picks a sub-tab).
+    // --fold folds the sidebar, --range 24h, 3d, 7d, 30d or 90d sets the time range, and --scale 125 draws everything 25 percent larger.
     // --signedout starts the demo without the sign-in. --computer <name> opens the demo on a PC over the network (the remote banner).
     // --tab devices shows the Devices tab, and --select picks a device by name on it.
     // Without --page the main window is shown, on the tab given. --select then picks a setting, or a profile on the profiles tab, by name.
@@ -19,6 +24,8 @@ namespace PolicyVice
         {
             if (shotStarted) return;
             shotStarted = true;
+            // A screenshot makes no update check, so the Updates page says "Not checked yet", not why this run does not check.
+            Updater.Gate = null;
             StartOptions o = Program.Start;
             if (!o.Size.IsEmpty)
             {
@@ -52,6 +59,7 @@ namespace PolicyVice
                 case "signin": page = new SignInDialog(theme, null, null, true); break;
                 case "settings":
                     SettingsDialog.RememberPage = false;
+                    if (newLayout) { ShowSettingsPage(o.Select == null ? null : SettingsPageState.FromSelect(o.Select)); break; }
                     page = new SettingsDialog(theme, null, o.Select);
                     break;
                 case "help-problem":
@@ -65,7 +73,23 @@ namespace PolicyVice
                     page = fd;
                     break;
                 case "help-author": page = new TellAuthorDialog(theme); break;
-                case "update": page = new UpdateDialog(theme, SampleRelease()); break;
+                case "update":
+                    // The gates and settings say no on the machine that takes the picture, so the sample ignores them.
+                    Updater.InstallGate = null;
+                    Updater.Policy = delegate { return false; };
+                    Updater.GetPref = delegate (string name) { return name == "UpdateInstall" ? "1" : null; };
+                    page = new UpdateDialog(theme, SampleRelease());
+                    break;
+                case "whatsnew":
+                    page = new NotesForm(theme, "What's new in PolicyVice", "What's new", "PolicyVice " + AppInfo.Version + " is installed.", ReleaseNotes.Embedded);
+                    break;
+                case "collect":
+                    CollectDiagnosticsForm cf = new CollectDiagnosticsForm(theme, snap, null);
+                    cf.Demo = true;
+                    cf.OpenLogs = delegate { return true; };
+                    cf.PlayDemo(o.Select == "running", o.Select != "running");
+                    page = cf;
+                    break;
                 case "help": HelpMenu(); break;
                 case "account": ShowAccountMenu(); break;
                 case "lookup": page = new LookupDialog(theme, snap, o.Select); break;
@@ -110,14 +134,15 @@ namespace PolicyVice
         static UpdateInfo SampleRelease()
         {
             UpdateInfo r = new UpdateInfo();
-            r.Latest = "2.1.0";
+            r.Latest = "3.0.1";
             r.Newer = true;
             r.Url = Updater.ReleasesUrl;
-            r.MsiUrl = "https://github.com/" + Updater.Repo + "/releases/download/v2.1.0/" + Updater.MsiName;
-            r.ExeUrl = "https://github.com/" + Updater.Repo + "/releases/download/v2.1.0/" + Updater.ExeName;
-            r.SumsUrl = "https://github.com/" + Updater.Repo + "/releases/download/v2.1.0/" + Updater.SumsName;
+            r.MsiUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.0.1/" + Updater.MsiName;
+            r.ExeUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.0.1/" + Updater.ExeName;
+            r.SumsUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.0.1/" + Updater.SumsName;
             r.CheckedUtc = DateTime.UtcNow;
-            r.Notes = "What's new\n• The Overview shows what changed since the last read.\n• Settings has a search.\n• Fixes for the Intune apps and scripts tab.";
+            r.NotesMarkdown = "### What's new\n\n- **Fixed**: the Reports page keeps its cards in line when the window is narrow.\n- **Fixed**: the time range of the top bar is kept when you switch layout.\n- A shorter text on the Devices page when nothing is read yet.";
+            r.Notes = "What's new\n- Fixed: the Reports page keeps its cards in line when the window is narrow.\n- Fixed: the time range of the top bar is kept when you switch layout.\n- A shorter text on the Devices page when nothing is read yet.";
             return r;
         }
     }

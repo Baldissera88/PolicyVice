@@ -4,7 +4,8 @@
 #   2. a top section in CHANGELOG.md for that version, with its date and at least one item;
 #   3. no Linux paths (/tmp/, /root/, /home/) in docs/images: in the PNG bytes always, and in the pictures' text when
 #      tesseract is installed (PV_NO_OCR=1 skips it);
-#   4. no tracked file with a word from the list of words that must not be in the repository (see below).
+#   4. no tracked file with a word from the list of words that must not be in the repository (see below);
+#   5. no picture in docs/images that no Markdown file links to.
 # Then it builds and runs the tests, unless --no-tests is given.
 # Usage: ./release-check.sh [--no-tests]
 set -e
@@ -72,6 +73,16 @@ found=$( (git grep -n -I -i -E "$words" -- . ':!release-check.sh' || true; git g
 [ -z "$found" ] || fail "tracked files have words that must not be in the repository:
 $found"
 echo "No tracked file has a word from the list."
+
+# 5. Pictures that no page links to. Every file in docs/images must be named in a Markdown file of the repository.
+unlinked=""
+for f in docs/images/*; do
+  [ -f "$f" ] || continue
+  name=$(basename "$f")
+  grep -r -q -F --include='*.md' --exclude-dir=.git -e "images/$name" . || unlinked="$unlinked $name"
+done
+[ -z "$unlinked" ] || fail "these pictures in docs/images are not linked from any Markdown file:$unlinked Link them or remove them."
+echo "Every picture in docs/images is linked."
 
 if [ "$1" != "--no-tests" ]; then
   ./build.sh

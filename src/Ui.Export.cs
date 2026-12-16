@@ -17,6 +17,7 @@ namespace PolicyVice
             try
             {
                 File.WriteAllText(p, DeviceReport.Html(snap), new UTF8Encoding(false));
+                Usage.Count("export_report");
             }
             catch (Exception ex) { Fail(ex); return; }
             string pdf = Path.ChangeExtension(p, ".pdf");

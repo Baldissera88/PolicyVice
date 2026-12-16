@@ -267,9 +267,10 @@ namespace PolicyVice
             }
             if (snap == null) return;
             if (snapFile != null) { Status("A snapshot has no Intune sign-in. Open Snapshot > Back to this device first."); return; }
-            if (demo && remote != null) { demoSignedIn = true; RefreshIntuneViews(); Status("Signed in (demo)."); return; }
+            if (demo && remote != null) { Usage.Count("signin"); demoSignedIn = true; RefreshIntuneViews(); Status("Signed in (demo)."); return; }
             if (demo)
             {
+                Usage.Count("signin");
                 demoSignedIn = true;
                 Demo.AddIntune(snap);
                 DemoExtras.Apply(snap, true);
@@ -283,6 +284,7 @@ namespace PolicyVice
                 d.ShowDialog(this);
                 Front.Bring(this);
                 if (d.Account == null) return;
+                Usage.Count("signin");
                 Account.Current = d.Account;
                 if (d.Stay) d.Account.SetStaySignedIn(true);
             }
@@ -558,6 +560,7 @@ namespace PolicyVice
 
         void OpenLookup(string query)
         {
+            Usage.Count("lookup");
             using (LookupDialog d = new LookupDialog(theme, snap, query))
             {
                 d.ShowDialog(this);

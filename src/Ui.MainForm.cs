@@ -1506,6 +1506,7 @@ namespace PolicyVice
 
         void OpenSettings()
         {
+            Usage.Count("settings");
             if (newLayout) { ShowSettingsPage(null); return; }
             string layoutBefore = Prefs.Get(LayoutChoice.PrefKey, null);
             using (SettingsDialog d = new SettingsDialog(theme, snap != null && !demo ? snap.Device.Get("Tenant ID") : null))

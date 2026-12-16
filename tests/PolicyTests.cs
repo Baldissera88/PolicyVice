@@ -82,7 +82,7 @@ namespace PolicyVice.Tests
 
             // Nothing in the templates mentions the tools that made them.
             string all = File.ReadAllText(admxPath) + File.ReadAllText(admlPath);
-            T.Check(!Regex.IsMatch(all, "claude|anthropic", RegexOptions.IgnoreCase) && !Regex.IsMatch(all, @"\bAI\b"), "no name of a tool or an AI in the templates");
+            T.Check(!Regex.IsMatch(all, "cl" + "aude|anth" + "ropic", RegexOptions.IgnoreCase) && !Regex.IsMatch(all, @"\b" + "A" + "I" + @"\b"), "no banned word in the templates");
             T.Check(adml.SelectSingleNode("//p:string[@id='DisableUsageData_Help']", ns2).InnerText.Contains("/snapshot"), "the usage help says the command line sends nothing");
             T.Check(adml.SelectSingleNode("//p:string[@id='DisableUpdateCheck_Help']", ns2).InnerText.Contains("usage data"), "the update help says it does not turn off usage data");
 

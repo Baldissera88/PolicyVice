@@ -182,7 +182,7 @@ namespace PolicyVice
         void UpdateReportsPage()
         {
             if (reportsPage == null) return;
-            reportsPage.SetState(snap != null, IsThisPc && !demo, CollectReady);
+            reportsPage.SetState(snap != null, IsThisPc, CollectReady);
         }
 
         void RunReport(string id)
@@ -217,9 +217,10 @@ namespace PolicyVice
             Usage.Count("collect_diagnostics");
             try
             {
-                string why = DiagnosticsPack.UnavailableReason(remote != null, snapFile != null, demo);
+                string why = DiagnosticsPack.UnavailableReason(remote != null, snapFile != null, false);
                 using (CollectDiagnosticsForm f = new CollectDiagnosticsForm(theme, snapFile == null && remote == null && !demo ? snap : null, why))
                 {
+                    f.Demo = demo;
                     f.OpenLogs = delegate (string[] logs) { try { OpenInLogViceAt(logs, null, null); return true; } catch (Exception) { return false; } };
                     f.ShowDialog(this);
                 }
