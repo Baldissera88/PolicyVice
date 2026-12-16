@@ -2,7 +2,7 @@ namespace PolicyVice.Tests
 {
     using System;
 
-    // Package C owns this file: UI kit, settings, offline, collect, IME.
+    // UI kit, settings, offline, collect, IME.
     public static class PlatformTests
     {
         public static void Run()

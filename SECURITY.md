@@ -63,7 +63,7 @@ The MSI closes a running PolicyVice before an upgrade or an uninstall, with `tas
 
 PolicyVice talks to GitHub (the update check and the download of an update or of LogVice or TrackVice, over HTTPS, without any sign-in token), if you sign in, to Microsoft, and, only if you turned it on, to Azure Application Insights in the EU (`northeurope-2.in.applicationinsights.azure.com`), which receives the usage data. A download is accepted only from GitHub's own hosts, and no redirect is followed to another host. An update, or a tool, is installed or started only after its SHA-256 matches `SHA256SUMS.txt` of the release (or the digest GitHub gives for the file), and an update is checked again, locked, just before the installer runs. An update is installed only if you turned **Install** on. Pre-releases are not offered.
 
-The update check, the install and usage data do nothing on the command line, in Windows PE, as SYSTEM, during Windows setup or the Enrollment Status Page, while a task sequence runs, and in a screenshot run. `/snapshot`, which TrackVice runs on a device, opens no window, asks nothing and sends nothing.
+The update check, the install and usage data do nothing on the command line, in Windows PE, as SYSTEM, during Windows setup or the Enrollment Status Page, while a task sequence runs, and in a screenshot run; usage data is not sent from the demo either. The one command line check is `/checkupdate`, which you run yourself. `/snapshot`, which TrackVice runs on a device, opens no window, asks nothing and sends nothing.
 
 What remains open, by design: someone who controls the GitHub release can hold back a newer release, and `SHA256SUMS.txt` comes from the same release as the files, so it shows that a download is complete, not who made it.
 

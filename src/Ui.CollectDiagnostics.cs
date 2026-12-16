@@ -17,6 +17,7 @@ namespace PolicyVice
         readonly BusyBar busy = new BusyBar();
         readonly FlatButton bStart, bSave, bLogs;
         DiagCancel cancel;
+        volatile WinDiagRunner runner;
         Thread worker;
         string work, zip;
         bool running;
@@ -49,7 +50,7 @@ namespace PolicyVice
             bStart.Enabled = unavailable == null;
             FormClosing += delegate (object s, FormClosingEventArgs e)
             {
-                if (running && cancel != null) cancel.Cancelled = true;
+                if (running && cancel != null) { cancel.Cancelled = true; StopRunner(); }
             };
             FormClosed += delegate { Cleanup(); };
         }
@@ -67,6 +68,7 @@ namespace PolicyVice
             if (running)
             {
                 if (cancel != null) cancel.Cancelled = true;
+                StopRunner();
                 bStart.Enabled = false;
                 Say("Stopping", "Finishing the part that is running.");
                 return;
@@ -95,6 +97,13 @@ namespace PolicyVice
             worker = new Thread(delegate () { Work(folder, c, snap); });
             worker.IsBackground = true;
             worker.Start();
+        }
+
+        // Ends the program that runs now (the MDM diagnostics tool can take two minutes), so Cancel and Close do not wait for it.
+        void StopRunner()
+        {
+            WinDiagRunner r = runner;
+            if (r != null) r.Stop();
         }
 
         // The made-up run of the demo, and for screenshots (--select running shows it half way).
@@ -145,7 +154,9 @@ namespace PolicyVice
             try
             {
                 DiagInput i = new DiagInput();
-                i.Runner = new WinDiagRunner();
+                WinDiagRunner run = new WinDiagRunner();
+                runner = run;
+                i.Runner = run;
                 i.WorkFolder = folder;
                 i.Cancel = c;
                 i.Progress = Progress;

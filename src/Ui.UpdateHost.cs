@@ -4,7 +4,7 @@ namespace PolicyVice
     using System.Threading;
     using System.Windows.Forms;
 
-    // The update side of the main window. Package B owns this file.
+    // The update side of the main window.
     public sealed partial class MainForm
     {
         // ---------- updates ----------

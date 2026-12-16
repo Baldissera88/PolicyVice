@@ -167,12 +167,14 @@ namespace PolicyVice
         void Start()
         {
             if (rel == null || rel.Error != null || working) return;
+            string work;
+            try { work = way == ToolWay.Temp ? tool.NewTempFolder() : Path.Combine(Updater.UpdatesRoot, tool.Name + "-" + Guid.NewGuid().ToString("N").Substring(0, 8)); }
+            catch (Exception ex) { Failed(tool.Name + " could not be downloaded: " + ex.Message); return; }
             working = true;
             cancel = false;
             bGo.Enabled = false;
             bFind.Enabled = false;
             Progress(0, 0);
-            string work = way == ToolWay.Temp ? tool.NewTempFolder() : Path.Combine(Updater.UpdatesRoot, tool.Name + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             ISettingStore prefs = new PrefsSettingStore();
             ToolRelease r = rel;
             ToolContext c = ctx;
@@ -312,6 +314,8 @@ namespace PolicyVice
             m.Items.Add(new ToolStripSeparator());
             NameLine(m, tv.Label);
             Item(m, tv.Found ? "Open TrackVice" : "Get TrackVice…", delegate { OpenTrackVice(); });
+            m.Items.Add(new ToolStripSeparator());
+            Item(m, "Collect diagnostics…", delegate { RunCollectDiagnostics(); });
             m.Items.Add(new ToolStripSeparator());
             Item(m, "Locate LogVice…", delegate { LocateTool(ToolGet.LogVice); });
             Item(m, "Locate TrackVice…", delegate { LocateTool(ToolGet.TrackVice); });

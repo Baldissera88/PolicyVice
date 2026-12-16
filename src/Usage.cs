@@ -751,6 +751,12 @@ namespace PolicyVice
         // Not in a screenshot run, and not where the gate says no: SYSTEM, Windows PE, setup, a task sequence.
         public static void Start(bool screenshot)
         {
+            Start(screenshot, false);
+        }
+
+        // A demo run counts, but sends nothing: the days that wait are sent by the next run that is not a demo.
+        public static void Start(bool screenshot, bool demo)
+        {
             try
             {
                 if (screenshot || !Data.Available) return;
@@ -759,6 +765,7 @@ namespace PolicyVice
                 if (!Data.IsOn) return;
                 Data.Load();
                 Data.Count("starts");
+                if (demo) return;
                 sendTimer = new System.Threading.Timer(delegate
                 {
                     try
@@ -770,6 +777,12 @@ namespace PolicyVice
                 }, null, 20000, System.Threading.Timeout.Infinite);
             }
             catch (Exception) { }
+        }
+
+        // True while the 20 second timer that sends the waiting days is set. For the tests.
+        public static bool SendArmed
+        {
+            get { return sendTimer != null; }
         }
 
         // True when this run counts: started, not blocked.

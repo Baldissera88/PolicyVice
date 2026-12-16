@@ -2,7 +2,7 @@ namespace PolicyVice.Tests
 {
     using System;
 
-    // Package A owns this file: the layout choice. Run from ShellTests.Run.
+    // The layout choice. Run from ShellTests.Run.
     public static class LayoutTests
     {
         public static void Run()

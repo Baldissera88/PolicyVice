@@ -3,7 +3,7 @@ namespace PolicyVice.Tests
     using System;
     using System.Collections.Generic;
 
-    // Package B: updates, usage data, Vice tools and policy. Runs every test of the package that Harness does not call itself.
+    // Updates, usage data, Vice tools and policy. Runs every test of these that Harness does not call itself.
     public static class ToolsTests
     {
         const string Log =

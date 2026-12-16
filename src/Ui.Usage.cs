@@ -77,7 +77,7 @@ namespace PolicyVice
             msg.MonoDesc = true;
             Add(msg);
             Add(new SectionTitle("Details"));
-            Add(new SettingRow(Glyphs.Shield, "What is sent, and what never is", UsageText.What + " Nothing is sent from a screenshot run, on the command line, as SYSTEM, in Windows PE, during Windows setup or the ESP, or while a task sequence runs.", null));
+            Add(new SettingRow(Glyphs.Shield, "What is sent, and what never is", UsageText.What + " Nothing is sent from a screenshot run or the demo, on the command line, as SYSTEM, in Windows PE, during Windows setup or the ESP, or while a task sequence runs.", null));
             Add(new SettingRow(Glyphs.Info, "To the author of PolicyVice, over HTTPS", on
                 ? UsageText.Where + " Sent once a day, 20 seconds after PolicyVice starts, for each earlier day that has not been sent. A crash is sent at the next start. If sending fails, PolicyVice tries again at the next start and drops days older than " + UsageData.KeepDays + " days."
                 : "Nothing is sent while usage data is off. The counts above are empty because nothing is counted.", null));
@@ -96,7 +96,7 @@ namespace PolicyVice
             Usage.ThemeName = delegate { return Theme.SavedName(); };
             Usage.InstallType = delegate { return Updater.IsInstalled(Program.Location) ? "msi" : "exe"; };
             FormClosed += delegate { Usage.Exit(); };
-            Usage.Start(Program.Start.Shot != null);
+            Usage.Start(Program.Start.Shot != null, demo);
             if (Program.Start.Shot != null) return;
             if (demo) Usage.Count("demo");
             if (demo || !Usage.CanAsk) return;

@@ -40,7 +40,7 @@ namespace PolicyVice.Tests
             T.Check(ConnectionInfo.Parse("InstrumentationKey=79bde6ec-049e-459f-9f16-d927278deb8e;IngestionEndpoint=http://example.com/") == null, "an http endpoint is refused");
             T.Check(ConnectionInfo.Parse("InstrumentationKey=nope") == null && ConnectionInfo.Parse(null) == null && ConnectionInfo.Parse("") == null, "no key, no usage data");
 
-            // The fixed list of counters: the names that Package A and the code use are in it, others are dropped.
+            // The fixed list of counters: the names that the code uses are in it, others are dropped.
             string[] needed = { "starts", "settings", "update_installed", "demo", "compare", "layout_new", "layout_classic", "palette_open", "palette_run", "sidebar_fold",
                 "page_home", "page_policies", "page_intune", "page_events", "page_pc", "page_devices", "page_reports",
                 "read_local", "connect_pc", "snapshot_open", "snapshot_save", "sync", "watch", "devices_open", "export_report", "export_csv",
@@ -214,12 +214,32 @@ namespace PolicyVice.Tests
                 Usage.Gate = delegate { return null; };
                 Usage.Start(false);
                 T.Check(Usage.Running && d.Counted("starts") == 1, "the window counts the start");
+                T.Check(Usage.SendArmed, "the window sends the waiting days after 20 seconds");
                 Usage.Count("settings");
                 T.Equal(1, d.Counted("settings"), "a count of the window");
                 Usage.Crash(boom);
                 T.Check(rs.Get(UsageData.CrashKey) != null, "the window records a crash");
                 Usage.Exit();
                 T.Check(rs.Get(UsageData.CountsKey).Contains("settings=1"), "the counts are written at exit");
+            }
+            finally
+            {
+                Usage.Exit();
+                Usage.Reset();
+                Usage.Gate = gate;
+            }
+            // A demo run counts but never arms the timer that sends.
+            try
+            {
+                Usage.Reset();
+                MemorySettingStore ds = new MemorySettingStore();
+                UsageData dd = Make(ds, null);
+                dd.SetOn(true);
+                Usage.Use(dd);
+                Usage.Gate = delegate { return null; };
+                Usage.Start(false, true);
+                T.Check(Usage.Running && dd.Counted("starts") == 1, "a demo run counts");
+                T.Check(!Usage.SendArmed, "a demo run sends nothing");
             }
             finally
             {

@@ -3,7 +3,7 @@ namespace PolicyVice
     using System;
     using System.Windows.Forms;
 
-    // What's new, after an update and from Settings. Package B owns this file.
+    // What's new, after an update and from Settings.
     public sealed partial class MainForm
     {
         // After an update, once: the notes of the versions since the last one this PC showed. A new install shows nothing.

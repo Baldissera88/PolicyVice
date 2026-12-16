@@ -2,7 +2,7 @@ namespace PolicyVice
 {
     using System;
 
-    // Which layout the window uses: classic (the default) or new. Frozen in Step 0: the names below do not change.
+    // Which layout the window uses: classic (the default) or new. The names below are saved and set by policy, so they do not change.
     public static class LayoutChoice
     {
         public const string Classic = "classic", New = "new";

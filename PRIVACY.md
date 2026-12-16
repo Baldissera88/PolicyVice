@@ -7,8 +7,8 @@ It only connects to these places, and each can be turned off:
 | What | Where | When | Turn it off |
 |---|---|---|---|
 | Update check | `api.github.com` and `github.com` | A few seconds after start and every 6 hours while open. Only the request for the latest release is sent, nothing about you or the device. | **Settings > Updates > Check for updates**, or the policy `DisableUpdateCheck` |
-| Download of an update | `github.com` | Only when you press **Install** | **Settings > Updates**, or the policy `DisableUpdateInstall` |
-| Download of LogVice or TrackVice | `api.github.com` and `github.com` | Only when you press **Get** for that tool. Nothing about you or the device is sent. | Do not press it, or the policy `DisableUpdateCheck` |
+| Download of an update | `github.com`, which hands the file over from GitHub's own storage (`*.githubusercontent.com`) | Only when you press **Install** | **Settings > Updates**, or the policy `DisableUpdateInstall` |
+| Download of LogVice or TrackVice | `api.github.com` and `github.com` (and GitHub's own storage, `*.githubusercontent.com`) | Only when you press **Get** for that tool. Nothing about you or the device is sent. | Do not press it, or the policy `DisableUpdateCheck` |
 | Intune names, profiles and device details | `login.microsoftonline.com` and `graph.microsoft.com` | Only after you press **Sign in** with your own work account. Read-only. | Do not sign in, or the policy `DisableSignIn` |
 | Intune device list and device details | `graph.microsoft.com` | Only after you sign in and open the Devices tab. Read-only. | Do not sign in, or the policy `DisableSignIn` |
 | Another PC | The PC you name, on your own network or VPN | Only when you press **Connect** in Connect to a PC. Read-only. | Do not connect |
@@ -32,7 +32,7 @@ Microsoft's and GitHub's own privacy statements apply to those connections: [Mic
 - **Settings > Data and privacy > What is sent** shows the next message exactly as it is sent, with the install ID and a button to copy it.
 - The install ID is a random number made when you turn usage data on. It is not made from anything on the PC, and it is deleted when you turn usage data off. Turning it on again makes a new one.
 - An administrator can turn it off for everyone with the policy `DisableUsageData` = 1 (DWORD) under `HKLM\SOFTWARE\Policies\PolicyVice`. PolicyVice then does not ask, hides the setting, counts nothing and sends nothing. No policy turns it on.
-- Nothing is counted or sent from screenshot runs, as SYSTEM, in Windows PE, during Windows setup or the Enrollment Status Page, or in a task sequence.
+- Nothing is sent from screenshot runs or the demo, and nothing is counted or sent as SYSTEM, in Windows PE, during Windows setup or the Enrollment Status Page, or in a task sequence.
 
 ## Everything else stays on the PC
 

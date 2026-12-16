@@ -559,7 +559,9 @@ namespace PolicyVice
                 if (!string.IsNullOrEmpty(exe)) candidates.Add(exe.Trim('"'));
             }
             catch (Exception) { }
-            if (!string.IsNullOrEmpty(beside)) candidates.Add(Path.Combine(beside, ExeName));
+            // An administrator only uses a copy beside PolicyVice when PolicyVice itself is under Program Files, so a copy
+            // in a folder a user can change is never started with admin rights.
+            if (!string.IsNullOrEmpty(beside) && (!admin || UnderProgramFiles(beside))) candidates.Add(Path.Combine(beside, ExeName));
             candidates.Add(InstalledExe());
             if (!admin) candidates.Add(Path.Combine(KeepFolder, ExeName));
             if (SessionExe != null) candidates.Add(SessionExe);

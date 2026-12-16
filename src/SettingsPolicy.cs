@@ -84,7 +84,7 @@ namespace PolicyVice
                         break;
                     case "updateinstall":
                         // Without the update check there is nothing to install, so that policy fixes this one too.
-                        if (Governance.Flag(Governance.DisableUpdateInstall)) value = "Off";
+                        if (Governance.Flag(Governance.DisableUpdateInstall) || Governance.UpdateCheckOff) value = "Off";
                         break;
                     case "account":
                         if (Governance.SignInOff) value = "Off";

@@ -4,16 +4,10 @@ namespace PolicyVice
     using System.Collections.Generic;
     using System.Windows.Forms;
 
-    // The Updates and LogVice pages of Settings. Package B owns this file.
+    // The Updates and Vice tools pages of Settings.
     public sealed partial class SettingsDialog
     {
         SettingRow logViceRow, checkRow;
-
-        // Hook: more rows for the Updates page, or any page, made by SettingsDialog.Built.
-        // Package B fills this.
-        internal void AddUpdateRows(string page, List<Control> l)
-        {
-        }
 
         void BuildUpdates(List<Control> l)
         {
@@ -154,15 +148,6 @@ namespace PolicyVice
             }
             if (find) BrowseTool(tool);
             else if (res != null) { Usage.Count("get_tool"); UpdateLogVice(); }
-        }
-    }
-
-    // Called by SettingsDialog.Built after the rows of a page are made.
-    static class UpdatesUi
-    {
-        internal static void SettingRows(SettingsDialog dialog, string page, List<Control> rows)
-        {
-            dialog.AddUpdateRows(page, rows);
         }
     }
 }

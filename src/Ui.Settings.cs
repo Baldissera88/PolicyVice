@@ -279,7 +279,6 @@ namespace PolicyVice
                 case SettingsCatalog.Data: BuildData(l); break;
                 case SettingsCatalog.Needs: BuildNeeds(l); break;
             }
-            UpdatesUi.SettingRows(this, id, l);
             UsageUi.SettingRows(this, id, l);
             // Rows that other parts of PolicyVice make are matched by their title.
             foreach (Control c in l)

@@ -206,11 +206,11 @@ namespace PolicyVice
         OfflineBar offlineBar;
         OfflineBinding offlineBinding;
         System.Windows.Forms.Timer offlineTick;
-        // Which status the bar follows. Null: Connections.Window (Intune over Graph and the other PC). Package A sets it
-        // for the new layout, where the page shown decides. Return null for a page that reads nothing over a connection.
+        // Which status the bar follows. Null: Connections.Window (Intune over Graph and the other PC). The new layout sets it,
+        // where the page shown decides. Return null for a page that reads nothing over a connection.
         internal Func<ReadStatus> offlineSource;
-        // What Retry and the return of the network do. Null: reads again what is shown (Reload of the Graph reads). Package A
-        // sets it for the new layout. Return true when a read was started.
+        // What Retry and the return of the network do. Null: reads again what is shown (Reload of the Graph reads). The new layout
+        // may set it. Return true when a read was started.
         internal Func<bool> offlineRetry;
 
         // The bar of the window: above the page, hidden unless offline. Called once by the constructor.

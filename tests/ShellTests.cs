@@ -2,7 +2,7 @@ namespace PolicyVice.Tests
 {
     using System;
 
-    // Package A owns this file: layout, shell and pages.
+    // Layout, shell and pages.
     public static class ShellTests
     {
         public static void Run()

@@ -59,7 +59,7 @@ PolicyVice 3.0.0 has an optional new layout with a sidebar and a command palette
 - **What is sent**: the version, the Windows build and version, the .NET release, the theme, the language of the window, MSI or exe, which features you used and how often, and the type of a crash with the names of PolicyVice's own functions. **Never** the name of a PC, user, tenant or device, a policy name or value, an address, a serial number, a path or a line of a log. A message can only hold names from a fixed list, and every value is cut down to letters, digits and a few signs.
 - **See it first.** **Settings > Data and privacy > What is sent** shows the next message exactly as it is sent, with the install ID and a button to copy the text.
 - **Where it goes**: Azure Application Insights in the EU, over HTTPS. The address is not stored. Data is kept for 90 days. The install ID is a random number that is deleted when you turn usage data off.
-- **Only the PolicyVice window sends.** The command line, including `/snapshot`, which TrackVice runs, never counts and never sends. Neither do screenshot runs, SYSTEM, Windows PE, setup and the Enrollment Status Page, and task sequences.
+- **Only the PolicyVice window sends.** The command line, including `/snapshot`, which TrackVice runs, never counts and never sends. Neither do screenshot runs, the demo, SYSTEM, Windows PE, setup and the Enrollment Status Page, and task sequences.
 - **Policy.** The new policy **Turn off usage data** (`DisableUsageData` = 1) hides the question and the setting and forces it off. No policy turns it on.
 - PRIVACY.md, the README and the texts in Settings and Help now say what is sent. Earlier they said that PolicyVice has no telemetry.
 

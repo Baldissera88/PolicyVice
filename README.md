@@ -470,7 +470,7 @@ If an update fails, the window says why, shows where `install.log` is, and has *
 
 ![What's new in PolicyVice, read from the change log inside the exe](docs/images/policyvice-whatsnew.png)
 
-PolicyVice checks and installs nothing on the command line, in Windows PE, as SYSTEM, during Windows setup or the Enrollment Status Page, while a task sequence runs, or while Collect diagnostics runs. To turn it off for everyone, set `DisableUpdateCheck` or `DisableUpdateInstall` (see [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr)). The update from 2.3.0 to 3.0.0 still uses the old update window, because the version you have runs it.
+PolicyVice checks and installs nothing by itself on the command line (`/checkupdate` is a check you ask for), in Windows PE, as SYSTEM, during Windows setup or the Enrollment Status Page, while a task sequence runs, or while Collect diagnostics runs. To turn it off for everyone, set `DisableUpdateCheck` or `DisableUpdateInstall` (see [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr)). The update from 2.3.0 to 3.0.0 still uses the old update window, because the version you have runs it.
 
 ## Usage data
 
@@ -486,7 +486,7 @@ PolicyVice is made by one person. Anonymous usage data shows how many people use
 
 - **Where it goes.** Azure Application Insights in the EU, over HTTPS. The address of your PC is not stored. Data is kept for 90 days.
 - **The install ID** is a random number made when you turn usage data on. It is made from nothing on the PC, and it is deleted when you turn usage data off.
-- **Only the window sends.** The command line, including `/snapshot`, never counts and never sends. Nothing is sent from a screenshot run, as SYSTEM, in Windows PE, during setup or the Enrollment Status Page, or in a task sequence.
+- **Only the window sends.** The command line, including `/snapshot`, never counts and never sends. Nothing is sent from a screenshot run or the demo, as SYSTEM, in Windows PE, during setup or the Enrollment Status Page, or in a task sequence.
 - **For an organization.** The policy `DisableUsageData` = 1 hides the question and the setting and turns it off. `DisableUpdateCheck` does not turn it off, and no policy turns it on.
 
 The [privacy policy](PRIVACY.md) has the same text.

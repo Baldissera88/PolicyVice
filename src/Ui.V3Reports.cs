@@ -214,7 +214,6 @@ namespace PolicyVice
             collectOpen = true;
             Func<bool> oldHold = Updater.Hold;
             Updater.Hold = delegate { return true; };
-            Usage.Count("collect_diagnostics");
             try
             {
                 string why = DiagnosticsPack.UnavailableReason(remote != null, snapFile != null, false);
