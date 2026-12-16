@@ -30,12 +30,10 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends mono-devel wixl msitools
 
-      - name: Install OCR for the screenshot check
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: sudo apt-get install -y -q --no-install-recommends tesseract-ocr imagemagick
-
       - name: Check the release (versions, changelog, screenshots, words)
+        # Reading the text of every picture is slow on a runner; it runs in release-check.sh on the release PC.
+        env:
+          PV_NO_OCR: "1"
         run: |
           chmod +x *.sh tests/*.sh
           ./release-check.sh --no-tests
