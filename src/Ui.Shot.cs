@@ -9,7 +9,9 @@ namespace PolicyVice
     // lookup (--select is the search), help-problem, help-feature, help-author, update (a made-up newer release), whatsnew, palette,
     // collect (Collect diagnostics, a made-up run; --select running stops half way), usage-ask (the question), usage (What is sent),
     // tool-get, tool-progress, tool-failed, tool-pe, tool-deploying, trackvice-get (the Vice tools windows),
-    // connect (Connect to a PC, --select progress or error shows those states).
+    // connect (Connect to a PC, --select progress or error shows those states),
+    // version-checking, version-uptodate, version-ready, version-unreachable, version-publishing, version-managed and version-off (the version card
+    // of the Start page in that state, with made-up values; add --layout new for Home).
     // With --layout new: home, policies, intune, events, thispc, devices and reports show that page of the sidebar (--tab picks a sub-tab).
     // --fold folds the sidebar, --range 24h, 3d, 7d, 30d or 90d sets the time range, and --scale 125 draws everything 25 percent larger.
     // --signedout starts the demo without the sign-in. --computer <name> opens the demo on a PC over the network (the remote banner).
@@ -134,12 +136,12 @@ namespace PolicyVice
         static UpdateInfo SampleRelease()
         {
             UpdateInfo r = new UpdateInfo();
-            r.Latest = "3.0.1";
+            r.Latest = "3.2.0";
             r.Newer = true;
             r.Url = Updater.ReleasesUrl;
-            r.MsiUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.0.1/" + Updater.MsiName;
-            r.ExeUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.0.1/" + Updater.ExeName;
-            r.SumsUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.0.1/" + Updater.SumsName;
+            r.MsiUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.2.0/" + Updater.MsiName;
+            r.ExeUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.2.0/" + Updater.ExeName;
+            r.SumsUrl = "https://github.com/" + Updater.Repo + "/releases/download/v3.2.0/" + Updater.SumsName;
             r.CheckedUtc = DateTime.UtcNow;
             r.NotesMarkdown = "### What's new\n\n- **Fixed**: the Reports page keeps its cards in line when the window is narrow.\n- **Fixed**: the time range of the top bar is kept when you switch layout.\n- A shorter text on the Devices page when nothing is read yet.";
             r.Notes = "What's new\n- Fixed: the Reports page keeps its cards in line when the window is narrow.\n- Fixed: the time range of the top bar is kept when you switch layout.\n- A shorter text on the Devices page when nothing is read yet.";

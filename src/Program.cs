@@ -22,7 +22,7 @@ namespace PolicyVice
     public static class Program
     {
         public const string Developer = AppInfo.Developer;
-        public const string BuildDate = "15 December 2026";
+        public const string BuildDate = "17 December 2026";
         public static readonly StartOptions Start = new StartOptions();
         // A theme given with --theme for this run only, or null.
         public static string ThemeOverride;

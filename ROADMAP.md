@@ -2,9 +2,11 @@
 
 What is planned for the next versions of PolicyVice. Everything released so far is in [CHANGELOG.md](CHANGELOG.md).
 
-## In the next release: version and updates on the Start page
+## Released in 3.1.0
 
-The same in every Vice tool: LogVice, TrackVice, PolicyVice, PxeVice, NotifyVice and PackVice. One shared part, so it looks, reads and works the same everywhere, and a fix in one tool reaches the others.
+These were on the roadmap, and are in 3.1.0:
+
+The same in every Vice tool: LogVice, TrackVice, PolicyVice, PxeVice, NotifyVice and PackVice. One shared part, so it looks, reads and works the same everywhere, and a fix in one tool reaches the others. In 3.1.0 PolicyVice has it. The card is two files, `VersionStatus.cs` and `Ui.VersionCard.cs`, that the other tools take over in their next releases.
 
 - **The installed version on the Start page.** A small card at the top of the Start page (Home or Overview, in both layouts) shows the installed version, its build date and whether it is the MSI or the exe, for example "Installed: 3.1.0 (MSI), 16 December 2026".
 - **A check every time PolicyVice opens.** PolicyVice asks GitHub for the latest release right after the window is shown, in the background so the start is not slower, and also when an earlier check was recent. While PolicyVice is open it still checks every 6 hours.

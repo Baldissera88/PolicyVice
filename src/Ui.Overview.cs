@@ -454,6 +454,8 @@ namespace PolicyVice
         // The link that switches the layout: at the top in the classic layout, at the bottom in the new one.
         readonly FlatButton layoutLink = new FlatButton("", null);
         bool layoutLinkTop;
+        // The version and update card, first on the page in both layouts. It is not part of Fill, so a new page does not reset it.
+        public readonly VersionCard Card = new VersionCard();
 
         public OverviewView()
         {
@@ -466,6 +468,7 @@ namespace PolicyVice
             layoutLink.Visible = false;
             layoutLink.Click += Safe.Wrap(delegate { if (layoutLinkClick != null) layoutLinkClick(); });
             col.Controls.Add(layoutLink);
+            col.Controls.Add(Card);
             Resize += delegate { if (FullWidth != lastWidth) Relayout(); };
         }
 
@@ -487,6 +490,7 @@ namespace PolicyVice
         {
             theme = t;
             layoutLink.ApplyTheme(t);
+            Card.ApplyTheme(t);
             BackColor = col.BackColor = t.Bg;
             foreach (Control c in items) { IThemed th = c as IThemed; if (th != null) th.ApplyTheme(t); }
             Invalidate(true);
@@ -533,6 +537,11 @@ namespace PolicyVice
             {
                 layoutLink.Location = new Point(Math.Max(0, w - layoutLink.Width), y);
                 y += layoutLink.Height + Dpi.S(2);
+            }
+            {
+                int ch = Card.Measure(w);
+                Card.SetBounds(0, y, w, ch);
+                y += ch + Dpi.S(10);
             }
             if (answer != null)
             {

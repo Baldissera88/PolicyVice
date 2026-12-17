@@ -6,7 +6,8 @@ All versions of PolicyVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.0.0** (latest) | An optional new layout with a sidebar, Home, Reports and a command palette, one update window that shows each step, What's new after an update, anonymous usage data that is off until you turn it on, Vice tools, and Collect diagnostics | Run the MSI, or select Install in the banner when PolicyVice says a new version is out. It replaces every earlier version |
+| **3.1.0** (latest) | A version card on the Start page, in both layouts, with the installed version and the answer of an update check that runs every time PolicyVice opens | Run the MSI, or select Install in the banner when PolicyVice says a new version is out. It replaces every earlier version |
+| 3.0.0 | An optional new layout with a sidebar, Home, Reports and a command palette, one update window that shows each step, What's new after an update, anonymous usage data that is off until you turn it on, Vice tools, and Collect diagnostics | |
 | 2.3.0 | A Devices tab with every device in Intune, and Connect to a PC over the network | |
 | 2.2.0 | Sign in with your browser (single sign-on), with a code as the fallback, and the SignInMethod policy | |
 | 2.1.1 | Details text scrolls with the page, and long lines in the evidence box wrap | |
@@ -19,6 +20,34 @@ All versions of PolicyVice, newest first.
 | 0.1.0 | First version: settings with their source, findings, Watch, snapshots, compare, reports and the demo | |
 
 ![PolicyVice in the new layout](docs/images/policyvice-new-home.png)
+
+## PolicyVice 3.1.0
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{8C71157B-43C4-407E-BD6E-49D576C22D9D}` |
+| Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (unchanged) |
+| Files | `PolicyVice.msi`, `PolicyVice.exe`, `SHA256SUMS.txt` |
+
+PolicyVice 3.1.0 shows the installed version on the Start page and checks for a new version every time it opens. The same card is planned for LogVice, TrackVice, PxeVice, NotifyVice and PackVice.
+
+### Version and updates on the Start page
+
+- **A version card** at the top of the Start page, in the classic Overview and in the new Home. It says "Installed: 3.1.0 (MSI), 17 December 2026": the version, the build date and whether this is the MSI or the exe.
+- **The answer of the update check, in plain words:** "Checking for updates…", "Up to date, checked at 08:41", "3.2.0 is ready" with **Update** and **What's new**, "GitHub could not be reached" with **Check again**, and "Updates are managed by your organization". A release whose files are not attached yet says "is being published". Where PolicyVice does not check, the card says why. **Check now** is always on the card.
+- **A check every time PolicyVice opens.** It starts right after the window is shown, in the background, so the start is not slower. It no longer waits 8 seconds, and it is not skipped when an earlier check was recent. While PolicyVice is open it still checks every 6 hours.
+- **Update looks up the latest release again** before it opens the update window, so a release whose files were attached after it was published installs.
+- **What's new** on the card shows the notes of the release that is ready.
+- **The same rules as before.** Only published releases are offered, `DisableUpdateCheck` and `DisableUpdateInstall` are honoured, and nothing is checked on the command line, in demo and screenshot runs, as SYSTEM, in Windows PE, during Windows setup or in a task sequence. Nothing about you or the PC is sent.
+- **Screenshots and the demo** show a made-up state and never ask GitHub. `--page version-checking`, `version-uptodate`, `version-ready`, `version-unreachable`, `version-publishing`, `version-managed` and `version-off` take a picture of each state; add `--layout new` for Home.
+
+### Other changes
+
+- The card is two files, `VersionStatus.cs` (the states, the texts and the decisions, without any window code) and `Ui.VersionCard.cs`, so it can be copied to the other Vice apps.
+- Tests for each state, each text, each button, and for the rule that an earlier check does not stop the next one.
+- The text of **Settings > Updates > Check for updates** and `PRIVACY.md` say that the check runs every time PolicyVice opens.
 
 ## PolicyVice 3.0.0
 

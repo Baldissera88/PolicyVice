@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 3.0.0" src="https://img.shields.io/badge/version-3.0.0-ff4fa3">
+  <img alt="Version 3.1.0" src="https://img.shields.io/badge/version-3.1.0-ff4fa3">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -35,7 +35,7 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
 - **Intune's view of the device.** Compliance, last check-in, primary user, management agent, ownership and enrolled date, next to the local details.
 - **Findings.** Conflict, error, orphan, unmanaged value, set twice. Click a count at the top to filter on it.
 - **Who wrote a value.** A value under the policy keys gets an owner when the evidence is good: Defender for Endpoint, BitLocker, Microsoft 365 Apps, Office cloud policy, Configuration Manager or a Windows default. Unmanaged is kept for what is unexplained, with a "maybe" hint where there is one, and "left by a removed Intune setting" for what a deleted setting left behind.
-- **Overview.** It opens with one line that says what needs attention, then the counts, what needs a look, what changed since last time, the changes of the last 7 days, the Intune profiles with problems, the device and the recent MDM errors.
+- **Overview.** It opens with the version card, then one line that says what needs attention, then the counts, what needs a look, what changed since last time, the changes of the last 7 days, the Intune profiles with problems, the device and the recent MDM errors.
 - **Since last time.** PolicyVice keeps what it read when something changed, and tells you what is new, removed or changed since the previous start. A change of source alone is not listed unless one manager took over from another.
 - **Search, jump or act.** Ctrl+K is one box for settings on the device, Intune profiles, apps and scripts, MDM events, the catalog of about 3,100 settings, tabs, Settings pages and actions such as Sync, Copy for ticket and Export.
 - **Device report.** Export > Device report is a clean, printable page, saved as HTML and, with Microsoft Edge on the PC, as PDF.
@@ -80,6 +80,15 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
   </tr>
 </table>
 
+## What's new in 3.1
+
+- **[The version on the Start page](#updates)**: a card at the top of the Overview and of Home with the installed version, the build date, MSI or exe, and the answer of the update check.
+- **A check every time PolicyVice opens**, right after the window is shown and in the background, and every 6 hours while it is open. **Update** looks up the latest release again before it installs.
+
+![The version card on the Start page: Up to date](docs/images/policyvice-version-uptodate.png)
+
+The full list is in [CHANGELOG.md](CHANGELOG.md). What came with 3.0 is below.
+
 ## What's new in 3.0
 
 PolicyVice 3.0 follows LogVice 3.0 and TrackVice 3.0. The classic layout is still the default and works as before. The full list is in [CHANGELOG.md](CHANGELOG.md).
@@ -87,7 +96,7 @@ PolicyVice 3.0 follows LogVice 3.0 and TrackVice 3.0. The classic layout is stil
 - **[A new layout](#the-new-layout)**, if you want it: a sidebar with Home, Policies, Intune, Events, This PC, Devices and Reports, a top bar with Back and Forward, a source and a time range, and a Settings page in the window. Switch with one click, no restart. A policy can fix the layout.
 - **[Home and Reports](#the-new-layout)**: Home is the Overview in the new frame, and Reports has a card for each export.
 - **[Collect diagnostics](#collect-diagnostics)**: one zip with the snapshot, the device report, the MDM event logs, the Intune logs and `dsregcmd /status`.
-- **[Updates](#updates)**: one window that shows each step, release notes read properly, **What's new** once after an update, and safer downloads.
+- **[Updates](#updates)**: the version and the answer of the check on the Start page, one window that shows each step, release notes read properly, **What's new** once after an update, and safer downloads.
 - **[Usage data](#usage-data)**: anonymous, once a day, off until you turn it on. [PRIVACY.md](PRIVACY.md) says what is sent and what never is.
 - **[Vice tools](#vice-tools)**: LogVice and TrackVice, with the theme of PolicyVice.
 - **[Settings](#settings)**: Appearance, a list of what you changed, Reset for each setting, a Settings file to move settings to another PC, and a **Locked by policy** tag.
@@ -95,7 +104,7 @@ PolicyVice 3.0 follows LogVice 3.0 and TrackVice 3.0. The classic layout is stil
 - **[Command line](#command-line)**: `--layout`, `--fold`, `--range`, `--scale` and `--offline`. `/snapshot` is unchanged, so TrackVice keeps working.
 - **Smaller changes**: scroll bars in the colours of the theme, readable selected rows, a better narrow window, names for screen readers, and fixes in the Intune log reader.
 
-![PolicyVice 3.0 in the new layout: Home with what needs attention](docs/images/policyvice-new-home.png)
+![PolicyVice in the new layout: Home with the version card and what needs attention](docs/images/policyvice-new-home.png)
 
 ## Download
 
@@ -129,8 +138,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PolicyVice.msi /qn` |
-| Uninstall command | `msiexec /x {CD887868-C188-4C5B-92A9-EF36958E8105} /qn` |
-| Detection | MSI product code `{CD887868-C188-4C5B-92A9-EF36958E8105}` (version 3.0.0) |
+| Uninstall command | `msiexec /x {8C71157B-43C4-407E-BD6E-49D576C22D9D} /qn` |
+| Detection | MSI product code `{8C71157B-43C4-407E-BD6E-49D576C22D9D}` (version 3.1.0) |
 | Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (the same for every version) |
 | Install context | System |
 
@@ -140,8 +149,8 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 
 | Value | Type and data | Effect |
 |---|---|---|
-| `DisableUpdateCheck` | DWORD, `1` | No update check, no Update button, and no install |
-| `DisableUpdateInstall` | DWORD, `1` | The check still runs, but there is no Install button |
+| `DisableUpdateCheck` | DWORD, `1` | No update check, no Update button, and no install. The version card says the updates are managed by your organization |
+| `DisableUpdateInstall` | DWORD, `1` | The check still runs, but there is no Install button. The card says a version is ready and that installing is off, and has no Update button |
 | `DisableSignIn` | DWORD, `1` | No sign-in to Intune: no account button, no names, profiles or Intune device details from Graph, and saved Intune data is not shown |
 | `StaySignedIn` | DWORD, `0` | Keeping the sign-in on the PC is not allowed, and a saved sign-in is removed. Not set: the user chooses |
 | `ClientId` | String | The app (client) ID used for sign-in, for tenants with their own app registration. It wins over Settings |
@@ -156,7 +165,7 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 
 | Tab | Contents |
 |---|---|
-| Overview | The answer in one line, the counts, what needs a look, since last time, the changes of the last 7 days, Intune profiles with problems, the device, recent MDM errors, and a prompt to sign in |
+| Overview | The version card with the update check, the answer in one line, the counts, what needs a look, since last time, the changes of the last 7 days, Intune profiles with problems, the device, recent MDM errors, and a prompt to sign in |
 | Devices | Every device in Intune, after sign-in: compliance, last check-in, join type and problems. Select one to see its profiles, compliance policies, apps, remediations and hardware, with Open full picture over the network, Open in Intune, Copy for ticket and Export |
 | Settings | Every MDM setting and every value under `SOFTWARE\Policies`, with value and meaning, source, scope, Intune profile and findings |
 | Intune profiles | The Intune profiles that apply to this device, with kind, state, last report and how many of their settings PolicyVice found here. Shown after sign-in, or from what was saved |
@@ -458,11 +467,31 @@ Start shows each step and can be cancelled. A part that cannot be read, such as 
 
 ## Updates
 
-About 8 seconds after it opens, and every 6 hours while it is open, PolicyVice asks GitHub for the latest release and shows a banner when there is a newer one. A release whose files are not attached yet is not offered: PolicyVice says it is being published. Pre-releases are not offered. Nothing about you or the device is sent: it is one request for the latest release of `Baldissera88/PolicyVice`, like a browser would make. `PolicyVice.exe /checkupdate` does the same from the command line.
+The Start page has a **version card** at the top, in the classic Overview and in Home of the new layout. It says which version is installed, when it was built and whether it is the MSI or the exe, for example "Installed: 3.1.0 (MSI), 17 December 2026". Next to it is the answer of the update check:
+
+| The card says | When | Buttons |
+|---|---|---|
+| Checking for updates… | A check is running | **Check now** is off until it is done |
+| Up to date, checked at 08:41 | The installed version is the latest published release | **Check now** |
+| 3.2.0 is ready | A newer release is published | **Update**, **What's new**, **Check now** |
+| 3.2.0 is being published | The release is out, but its files are not attached yet | **Check again** |
+| GitHub could not be reached | No answer, for example without internet | **Check again** |
+| Updates are managed by your organization | The policy `DisableUpdateCheck` is on | **Check now** |
+| Not checking for updates, and why | The check is off in Settings, or this is Windows PE, SYSTEM, setup or a task sequence | **Check now** |
+
+![The version card when a new version is ready](docs/images/policyvice-version-ready.png)
+
+| Checking | GitHub could not be reached | Managed by policy |
+|---|---|---|
+| ![The version card while it checks](docs/images/policyvice-version-checking.png) | ![The version card when GitHub could not be reached](docs/images/policyvice-version-unreachable.png) | ![The version card when the policy manages updates](docs/images/policyvice-version-managed.png) |
+
+PolicyVice asks GitHub for the latest release **every time it opens**: right after the window is shown, in the background, so the start is not slower. It does this also when the last check was a minute ago. While it stays open it checks again every 6 hours. A release whose files are not attached yet is not offered: PolicyVice says it is being published. Pre-releases and drafts are not offered. Nothing about you or the device is sent: it is one request for the latest release of `Baldissera88/PolicyVice`, like a browser would make. `PolicyVice.exe /checkupdate` does the same from the command line.
+
+**Update** looks up the latest release again, so a release whose files were attached after it was published still installs, and then shows the release notes and the release page, and **Install** when it can. **What's new** on the card shows the notes of the release that is ready.
 
 ![The update window with made-up release notes](docs/images/policyvice-update.png)
 
-**Update** (in the banner, and in Settings > Updates) shows the release notes and the release page, and **Install** when it can. Installing is **off** until you turn on *Install updates from PolicyVice* in Settings > Updates, since the MSI needs administrator rights. When it is on, **Install** opens **Updating PolicyVice**, one window that shows each step: downloading, checking, closing PolicyVice, installing and starting again. It downloads the MSI (or `PolicyVice.exe` when this copy was not installed with the MSI) from GitHub's own hosts only, checks it against `SHA256SUMS.txt` of the same release, and checks it again, locked, just before the installer runs. A file that does not match is deleted and not installed.
+**Update** (on the card, in the banner, and in Settings > Updates) shows the release notes and the release page, and **Install** when it can. Installing is **off** until you turn on *Install updates from PolicyVice* in Settings > Updates, since the MSI needs administrator rights. When it is on, **Install** opens **Updating PolicyVice**, one window that shows each step: downloading, checking, closing PolicyVice, installing and starting again. It downloads the MSI (or `PolicyVice.exe` when this copy was not installed with the MSI) from GitHub's own hosts only, checks it against `SHA256SUMS.txt` of the same release, and checks it again, locked, just before the installer runs. A file that does not match is deleted and not installed.
 
 If an update fails, the window says why, shows where `install.log` is, and has **Retry**, **Show the log** and **Release page**. If PolicyVice is still the old version at the next start, it says so, with the likely cause.
 
@@ -470,7 +499,7 @@ If an update fails, the window says why, shows where `install.log` is, and has *
 
 ![What's new in PolicyVice, read from the change log inside the exe](docs/images/policyvice-whatsnew.png)
 
-PolicyVice checks and installs nothing by itself on the command line (`/checkupdate` is a check you ask for), in Windows PE, as SYSTEM, during Windows setup or the Enrollment Status Page, while a task sequence runs, or while Collect diagnostics runs. To turn it off for everyone, set `DisableUpdateCheck` or `DisableUpdateInstall` (see [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr)). The update from 2.3.0 to 3.0.0 still uses the old update window, because the version you have runs it.
+The card, the banner and the check follow one list of quiet places. PolicyVice checks and installs nothing by itself on the command line (`/checkupdate` is a check you ask for), in Windows PE, as SYSTEM, during Windows setup or the Enrollment Status Page, while a task sequence runs, or while Collect diagnostics runs. To turn it off for everyone, set `DisableUpdateCheck` or `DisableUpdateInstall` (see [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr)). In a demo and in a screenshot run the card shows a made-up state and asks nobody. The update from 2.3.0 to 3.0.0 still uses the old update window, because the version you have runs it.
 
 ## Usage data
 
@@ -704,6 +733,7 @@ PolicyVice is plain C# 5 and Windows Forms on .NET Framework 4.5, with no NuGet 
 | `src/NetSafety.cs`, `src/SafeIo.cs` | Rules for calls that carry a token, throttling, and safe saving and loading of files |
 | `src/Changelog.cs`, `src/Timing.cs` | What's new from the built-in change log, and `--timing` |
 | `src/Updater.cs`, `src/Feedback.cs`, `src/Governance.cs` | Updates, Help messages, and the policy values |
+| `src/VersionStatus.cs`, `src/Ui.VersionCard.cs` | The version card of the Start page: the states and texts (no window code), and the card that draws them |
 | `src/ToolGet.cs`, `src/ToolLink.cs`, `src/LogViceLink.cs` | Finds, downloads and opens LogVice and TrackVice |
 | `src/ShellModel.cs`, `src/ViewState.cs`, `src/LayoutChoice.cs`, `src/StartExtras.cs` | The pages, keys, time range and layout of the new layout, and the options of the window |
 | `src/Usage.cs`, `src/UpdateGate.cs` | Usage data (counts, messages, the store) and the places where PolicyVice stays quiet |

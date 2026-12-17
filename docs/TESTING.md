@@ -1,8 +1,8 @@
 # Testing PolicyVice on a real device
 
-This checklist is for PolicyVice 3.0.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
+This checklist is for PolicyVice 3.1.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
 
-Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0. The browser sign-in checks at the end of part 10 are new in 2.2.0. Parts 25 and 26, the Devices tab and Connect to a PC, are new in 2.3.0. Parts 27 to 33, the new layout, updates, usage data, Collect diagnostics, the Vice tools, a lost connection and Settings, are new in 3.0.0.
+Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0. The browser sign-in checks at the end of part 10 are new in 2.2.0. Parts 25 and 26, the Devices tab and Connect to a PC, are new in 2.3.0. Parts 27 to 33, the new layout, updates, usage data, Collect diagnostics, the Vice tools, a lost connection and Settings, are new in 3.0.0. Part 34, the version card on the Start page, is new in 3.1.0.
 
 ## Before you start
 
@@ -195,7 +195,7 @@ Set each value under `HKLM\SOFTWARE\Policies\PolicyVice` (or import the files in
 
 - [ ] With PolicyVice 0.3.x open (also as administrator), install the new `PolicyVice.msi` by double-clicking and with `msiexec /i PolicyVice.msi /qn`. PolicyVice closes, the upgrade finishes without a restart, and **Apps** in Settings lists only the new version.
 - [ ] Your settings under `HKCU\Software\PolicyVice` and your saved names are still there.
-- [ ] A snapshot saved by 0.3.x or 2.x opens in 3.0.0.
+- [ ] A snapshot saved by 0.3.x or 2.x opens in 3.1.0.
 - [ ] The `DisableUpdateCheck`, `DisableUpdateInstall`, `DisableSignIn`, `StaySignedIn`, `ClientId`, `SignInMethod` and `DisableHistory` policies still work after the upgrade, and the new `DisableUsageData` and `Layout` are in the ADMX (revision 1.1).
 - [ ] Run `PolicyVice.exe /snapshot x.json` as SYSTEM, the way TrackVice does: it exits with 0 or 2, writes the file, opens no window and asks nothing.
 
@@ -258,7 +258,7 @@ Remove-Item -Path 'HKLM:\SOFTWARE\Policies\PolicyViceTest' -Recurse
 
 ## 22. Updates, What's new and Ctrl+K
 
-- [ ] About 8 seconds after PolicyVice opens, it checks GitHub. With the window open for 6 hours, it checks again.
+- [ ] PolicyVice checks GitHub every time it opens, right after the window is shown, and again after 6 hours with the window open (see part 34).
 - [ ] A release that is published but has no files yet is not offered: the message says it is being published.
 - [ ] **Settings > Updates > What's new** shows the newest three versions from the change log, with the running one marked. **Show all** shows the rest, and the button then says **Show fewer**. It works without a network.
 - [ ] **Ctrl+K** opens the box. Type `sync`, `defender`, the name of a profile, an app, an event and a Settings page. Each finds its row. Up and Down move, **Enter** does it, **Esc** closes. A setting on the device opens in the Settings tab, a profile on the Intune profiles tab, a catalog entry in Look up a setting, and an action runs (Refresh, Sync, Sign in, Copy for ticket, Export).
@@ -384,6 +384,45 @@ Run as an administrator on a managed Windows PC, and once as a standard user.
 - [ ] A setting that a policy fixes says **Locked by policy** and cannot be changed (try `Layout`, `SignInMethod`, `ClientId`).
 - [ ] **Settings file**: Export, change a few settings, Import: they come back. The file has no sign-in, no usage data choice and no install ID, and a value that a policy fixes is not imported. A broken file says so and changes nothing.
 - [ ] Settings > Data and privacy lists what PolicyVice saves and where, and the row **What PolicyVice sends** names the update check, the sign-in and usage data.
+
+## 34. Version and updates on the Start page (3.1.0)
+
+Use an MSI install and a copy of the exe, so you see both. A newer published release is needed for the Ready state. Watch the network with a proxy log or Process Monitor where it says so.
+
+**The card**
+
+- [ ] The classic Overview has a card at the top with "Installed: 3.1.0 (MSI), 17 December 2026". The version and date are those of About. It says **exe** for a copy that was not installed with the MSI.
+- [ ] The new layout has the same card at the top of Home, with the same words. Switch layout with **Try the new layout**: the card stays and keeps its answer, and no new check starts.
+- [ ] The card is readable in all four themes, at 125 % scale and in a narrow window (the buttons then sit under the text).
+
+**Check at every start**
+
+- [ ] Open PolicyVice: the window is shown first, then the card says "Checking for updates…" and, a moment later, an answer. The window is not slower to open than in 3.0.0.
+- [ ] Close it and open it again at once, and again: every start asks GitHub, also when the last check was a minute ago.
+- [ ] With the window open, change the time of the PC by 6 hours, or leave it open for 6 hours: it checks again.
+- [ ] **Check now** is on the card in every state. While a check runs it is off, and a second click does not start a second check.
+
+**Each state**
+
+- [ ] Up to date: "Up to date, checked at HH:mm", with the local time of the check, and **Check now**.
+- [ ] Ready: with a newer published release the card says "X.Y.Z is ready" with **Update**, **What's new** and **Check now**. **What's new** shows the notes of that release.
+- [ ] Being published: a release without files (take them away from a test release) says "is being published" with **Check again**, and no Update.
+- [ ] Not reached: turn off the network, or block `api.github.com`. The card says "GitHub could not be reached" with **Check again**. Turn the network on and press it: the card gets an answer.
+- [ ] Managed: with `DisableUpdateCheck` = 1 the card says "Updates are managed by your organization", has only **Check now**, and **Check now** asks nobody.
+- [ ] Off: with Settings > Updates > Check for updates turned off, the card says that nothing is checked and why, and **Check now** does not ask GitHub.
+- [ ] A pre-release or a draft is never offered as Ready.
+
+**Update looks again**
+
+- [ ] With a Ready card, press **Update**: the card says "Checking for updates…" first, and then the update window opens. Watch the network: the request for the latest release is made again.
+- [ ] Publish a release, press **Update** before its files are attached, then attach them: pressing **Update** again offers the install. Remove the release before pressing **Update**: no window opens, and the card shows the new answer.
+
+**Policies and quiet places**
+
+- [ ] `DisableUpdateInstall` = 1: the card says X.Y.Z is ready and that installing is off, with **What's new** and no **Update**.
+- [ ] `DisableUpdateCheck` = 1: nothing is asked from GitHub at any time (watch the network), the banner never appears.
+- [ ] No check, and the card says why where it can: as SYSTEM (`psexec -s`), in Windows PE, during Windows setup, while a task sequence runs. On the command line (`/snapshot`, `/report`, `/csv`) there is no window and no request.
+- [ ] `PolicyVice.exe --demo` and a `--shot` run show a made-up state and make no request. `--page version-checking`, `version-uptodate`, `version-ready`, `version-unreachable`, `version-publishing`, `version-managed` and `version-off` each show their state, also with `--layout new`.
 
 ## What to send back
 

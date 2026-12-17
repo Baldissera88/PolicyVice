@@ -388,6 +388,7 @@ namespace PolicyVice
             SetView(IdOverview, overview);
             overview.Dock = DockStyle.Fill;
             themed.Add(overview);
+            WireVersionCard();
             // Settings
             Panel filters = new Panel();
             filters.Dock = DockStyle.Top;

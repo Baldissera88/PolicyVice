@@ -149,18 +149,9 @@ namespace PolicyVice
             }
         }
 
-        // PolicyVice asks GitHub at every start, this long after the window opens, and again every RepeatHours while it stays open.
-        public const int FirstCheckSeconds = 8;
-        public const int RepeatHours = 6;
-        // Two checks closer than this are one (a second copy started at once, a timer that fires twice).
-        public static readonly TimeSpan MinGap = TimeSpan.FromMinutes(2);
-
-        // True when a check may run now: not within MinGap of the last one. Used at the start and by the 6-hour timer.
-        public static bool DueAt(DateTime nowUtc)
-        {
-            DateTime? last = LastChecked;
-            return last == null || last.Value > nowUtc || nowUtc - last.Value >= MinGap;
-        }
+        // PolicyVice asks GitHub at every start, right after the window is shown, however recent the last check was, and again
+        // every RepeatHours while it stays open.
+        public const int RepeatHours = VersionStatus.RepeatHours;
 
         public static void CheckAsync(Action<UpdateInfo> done)
         {

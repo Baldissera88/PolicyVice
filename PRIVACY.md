@@ -6,7 +6,7 @@ It only connects to these places, and each can be turned off:
 
 | What | Where | When | Turn it off |
 |---|---|---|---|
-| Update check | `api.github.com` and `github.com` | A few seconds after start and every 6 hours while open. Only the request for the latest release is sent, nothing about you or the device. | **Settings > Updates > Check for updates**, or the policy `DisableUpdateCheck` |
+| Update check | `api.github.com` and `github.com` | Every time PolicyVice opens, right after the window is shown, and every 6 hours while open. Only the request for the latest release is sent, nothing about you or the device. | **Settings > Updates > Check for updates**, or the policy `DisableUpdateCheck` |
 | Download of an update | `github.com`, which hands the file over from GitHub's own storage (`*.githubusercontent.com`) | Only when you press **Install** | **Settings > Updates**, or the policy `DisableUpdateInstall` |
 | Download of LogVice or TrackVice | `api.github.com` and `github.com` (and GitHub's own storage, `*.githubusercontent.com`) | Only when you press **Get** for that tool. Nothing about you or the device is sent. | Do not press it, or the policy `DisableUpdateCheck` |
 | Intune names, profiles and device details | `login.microsoftonline.com` and `graph.microsoft.com` | Only after you press **Sign in** with your own work account. Read-only. | Do not sign in, or the policy `DisableSignIn` |
