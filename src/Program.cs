@@ -11,6 +11,8 @@ namespace PolicyVice
     public sealed class StartOptions
     {
         public string Shot, Page, Select, TabName;
+        // --update: the state of the version card in a picture (VersionHost.ShotStates).
+        public string UpdateState;
         // /computer <name>: the window connects to this PC at start.
         public string Computer;
         public int Tab = -1;
@@ -223,6 +225,7 @@ namespace PolicyVice
                 Start.Page = a.Page;
                 Start.Select = a.Select;
                 Start.TabName = a.TabName;
+                Start.UpdateState = a.Update;
                 Start.Tab = a.Tab;
                 Start.SignedOut = a.SignedOut;
                 if (a.Offline && a.Shot != null) Connections.Simulate = true;

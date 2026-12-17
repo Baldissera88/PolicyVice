@@ -36,7 +36,8 @@ namespace PolicyVice.Tests
             IntuneTests.Run();
             HistoryTests.Run();
             UpdaterTests.Run();
-            VersionStatusTests.Run();
+            Vice.Shared.Tests.VersionCardTests.Run(T.Check);
+            VersionHostTests.Run();
             ThemeTests.Run();
             FeedbackTests.Run();
             SettingsTests.Run();

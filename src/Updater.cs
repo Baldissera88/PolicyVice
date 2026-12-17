@@ -99,17 +99,21 @@ namespace PolicyVice
         public static bool PolicyBlocksInstall { get { return Policy(PolicyCheck) || Policy(PolicyInstall); } }
 
         // Null when PolicyVice may ask GitHub, otherwise why not.
-        public static string CheckBlocked
+        public static string CheckBlocked { get { return BlockedFor(false); } }
+
+        // The same, for Check now on the version card, which may ask while the setting Check for updates is off.
+        public static string BlockedFor(bool manual)
         {
-            get
-            {
-                if (Policy(PolicyCheck)) return "Your organization has turned off the update check with the policy value " + PolicyCheck + ".";
-                string gate = FromGate(Gate);
-                if (gate != null) return gate;
-                if (GetPref("UpdateCheck") == "0") return "The update check is turned off in Settings.";
-                return null;
-            }
+            if (Policy(PolicyCheck)) return "Your organization has turned off the update check with the policy value " + PolicyCheck + ".";
+            string gate = FromGate(Gate);
+            if (gate != null) return gate;
+            if (!manual && GetPref("UpdateCheck") == "0") return "The update check is turned off in Settings.";
+            return null;
         }
+
+        // Set by the main window: the answer of a check that Settings > Updates ran, and a change of the setting, for the version card.
+        public static Action<UpdateInfo> Learned;
+        public static Action SettingChanged;
 
         // Null when PolicyVice may install an update, otherwise why not.
         public static string InstallBlocked
@@ -151,21 +155,32 @@ namespace PolicyVice
 
         // PolicyVice asks GitHub at every start, right after the window is shown, however recent the last check was, and again
         // every RepeatHours while it stays open.
-        public const int RepeatHours = VersionStatus.RepeatHours;
+        public const int RepeatHours = 6;
 
         public static void CheckAsync(Action<UpdateInfo> done)
         {
+            CheckAsync(false, done);
+        }
+
+        // manual: Check now on the card, which asks also while the setting is off. The policy and the quiet places still stop it.
+        public static void CheckAsync(bool manual, Action<UpdateInfo> done)
+        {
             ThreadPool.QueueUserWorkItem(delegate
             {
-                UpdateInfo r = Check();
+                UpdateInfo r = Check(manual);
                 if (done != null) done(r);
             });
         }
 
         public static UpdateInfo Check()
         {
+            return Check(false);
+        }
+
+        public static UpdateInfo Check(bool manual)
+        {
             UpdateInfo r = new UpdateInfo();
-            string blocked = CheckBlocked;
+            string blocked = BlockedFor(manual);
             if (blocked != null) { r.Error = blocked; return r; }
             try
             {

@@ -11,13 +11,6 @@ namespace PolicyVice
         // Called by Shot() for a --page name it does not know. Returns the dialog to show, or null when the page is shown in the main window.
         Form ShotPage(string page, string select)
         {
-            if (page != null && page.StartsWith("version-", StringComparison.Ordinal))
-            {
-                ShowSampleVersion(page.Substring(8));
-                if (newLayout) ShowPlace(ShellPlaces.Home);
-                else SelectTab(IdOverview);
-                return null;
-            }
             if (page == "usage" || page == "usage-ask") return ShotUsage();
             if (Array.IndexOf(ViceToolPages, page) >= 0) return ShotViceTool();
             if (page == "collect") return new CollectDiagnosticsForm(theme, snap, DiagnosticsPack.UnavailableReason(false, false, demo));

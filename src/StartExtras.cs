@@ -8,13 +8,13 @@ namespace PolicyVice
     // mode (/snapshot, /report and so on) or the file to open.
     public sealed class StartArgs
     {
-        public string Shot, Page, Select, TabName, Theme, Layout, Range, Scale;
+        public string Shot, Page, Select, TabName, Theme, Layout, Range, Scale, Update;
         public int Tab = -1, Width, Height;
         public bool SignedOut, Fold, Offline;
         public string[] Rest = new string[0];
 
         // Takes --theme, --shot, --page, --timing, --signedout, --select, --tab, --size and the options of the new layout (--layout,
-        // --fold, --range, --scale) out of the arguments. A value that is not valid is ignored. Everything else stays in Rest, in order,
+        // --fold, --range, --scale, --update) out of the arguments. A value that is not valid is ignored. Everything else stays in Rest, in order,
         // so /snapshot <file> and the other command line options reach Cli.Run unchanged.
         public static StartArgs Parse(string[] args)
         {
@@ -61,6 +61,11 @@ namespace PolicyVice
             if (low == "--layout" && more)
             {
                 a.Layout = LayoutChoice.Norm(args[++i]);
+                return true;
+            }
+            if (low == "--update" && more)
+            {
+                a.Update = args[++i].ToLowerInvariant();
                 return true;
             }
             if (low == "--offline")

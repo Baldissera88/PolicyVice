@@ -13,7 +13,7 @@ namespace PolicyVice
         {
             Toggle checkUpdates = new Toggle();
             checkUpdates.On = Updater.CheckOn;
-            checkUpdates.Changed += Safe.Wrap(delegate { Updater.CheckOn = checkUpdates.On; });
+            checkUpdates.Changed += Safe.Wrap(delegate { Updater.CheckOn = checkUpdates.On; if (Updater.SettingChanged != null) Updater.SettingChanged(); });
             Toggle installUpdates = new Toggle();
             installUpdates.On = Updater.InstallOn;
             installUpdates.Changed += Safe.Wrap(delegate { Updater.InstallOn = installUpdates.On; });
@@ -25,7 +25,7 @@ namespace PolicyVice
                 Relayout();
                 Updater.CheckAsync(delegate (UpdateInfo r)
                 {
-                    try { BeginInvoke((MethodInvoker)delegate { checkRow.Desc = UpdateText(r); if (bNews != null) { bNews.Text = r.Newer ? "Install" : "Release page"; bNews.Invalidate(); } Relayout(); }); }
+                    try { BeginInvoke((MethodInvoker)delegate { if (Updater.Learned != null) Updater.Learned(r); checkRow.Desc = UpdateText(r); if (bNews != null) { bNews.Text = r.Newer ? "Install" : "Release page"; bNews.Invalidate(); } Relayout(); }); }
                     catch (Exception) { }
                 });
             });

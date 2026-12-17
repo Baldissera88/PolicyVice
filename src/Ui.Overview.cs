@@ -455,7 +455,7 @@ namespace PolicyVice
         readonly FlatButton layoutLink = new FlatButton("", null);
         bool layoutLinkTop;
         // The version and update card, first on the page in both layouts. It is not part of Fill, so a new page does not reset it.
-        public readonly VersionCard Card = new VersionCard();
+        Vice.Shared.VersionCard card;
 
         public OverviewView()
         {
@@ -468,8 +468,21 @@ namespace PolicyVice
             layoutLink.Visible = false;
             layoutLink.Click += Safe.Wrap(delegate { if (layoutLinkClick != null) layoutLinkClick(); });
             col.Controls.Add(layoutLink);
-            col.Controls.Add(Card);
             Resize += delegate { if (FullWidth != lastWidth) Relayout(); };
+        }
+
+        // The version card, first on the page in both layouts. Set once by the window; it is not part of Fill.
+        public Vice.Shared.VersionCard Card
+        {
+            get { return card; }
+            set
+            {
+                if (card != null || value == null) return;
+                card = value;
+                card.Relayout += delegate { Relayout(); };
+                col.Controls.Add(card);
+                Relayout();
+            }
         }
 
         // Shows the link that switches the layout, or hides it when text is null.
@@ -490,7 +503,7 @@ namespace PolicyVice
         {
             theme = t;
             layoutLink.ApplyTheme(t);
-            Card.ApplyTheme(t);
+            if (card != null) card.Invalidate();
             BackColor = col.BackColor = t.Bg;
             foreach (Control c in items) { IThemed th = c as IThemed; if (th != null) th.ApplyTheme(t); }
             Invalidate(true);
@@ -538,9 +551,10 @@ namespace PolicyVice
                 layoutLink.Location = new Point(Math.Max(0, w - layoutLink.Width), y);
                 y += layoutLink.Height + Dpi.S(2);
             }
+            if (card != null && card.Visible)
             {
-                int ch = Card.Measure(w);
-                Card.SetBounds(0, y, w, ch);
+                int ch = card.Measure(w);
+                card.SetBounds(0, y, w, ch);
                 y += ch + Dpi.S(10);
             }
             if (answer != null)
