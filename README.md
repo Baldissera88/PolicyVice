@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 3.1.0" src="https://img.shields.io/badge/version-3.1.0-ff4fa3">
+  <img alt="Version 3.1.1" src="https://img.shields.io/badge/version-3.1.1-ff4fa3">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -80,6 +80,13 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
   </tr>
 </table>
 
+## What's new in 3.1.1
+
+- **The same version card as in every Vice app.** The Start page, in both layouts, shows "Installed: <version> (MSI or exe), <build date>" and the answer of the update check, with **Check now** always on the card. The words are the same in every tool.
+- **A check right after the window opens**, also when an earlier check was recent, and then every 6 hours. **Check now** on the card works also when Check for updates is turned off in Settings. The policy `DisableUpdateCheck` and the quiet places (SYSTEM, Windows PE, setup, task sequence) still stop it.
+- **With the policy `DisableUpdateInstall`** the card says the version is ready and that updates are managed by your organization, with **What's new** and no **Update**.
+- **For pictures:** `--update uptodate`, `available`, `noinstall`, `checking`, `failed`, `off` or `managed`.
+
 ## What's new in 3.1
 
 - **[The version on the Start page](#updates)**: a card at the top of the Overview and of Home with the installed version, the build date, MSI or exe, and the answer of the update check.
@@ -87,7 +94,7 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
 
 ![The version card on the Start page: Up to date](docs/images/policyvice-version-uptodate.png)
 
-The full list is in [CHANGELOG.md](CHANGELOG.md). What came with 3.0 is below.
+The full list is in [CHANGELOG.md](CHANGELOG.md). What came with 3.1.0 and 3.0 is below.
 
 ## What's new in 3.0
 
@@ -138,8 +145,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PolicyVice.msi /qn` |
-| Uninstall command | `msiexec /x {8C71157B-43C4-407E-BD6E-49D576C22D9D} /qn` |
-| Detection | MSI product code `{8C71157B-43C4-407E-BD6E-49D576C22D9D}` (version 3.1.0) |
+| Uninstall command | `msiexec /x {7B9BB6A1-3B1D-4737-AE4D-3935C5A99313} /qn` |
+| Detection | MSI product code `{7B9BB6A1-3B1D-4737-AE4D-3935C5A99313}` (version 3.1.1) |
 | Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (the same for every version) |
 | Install context | System |
 
@@ -467,7 +474,7 @@ Start shows each step and can be cancelled. A part that cannot be read, such as 
 
 ## Updates
 
-The Start page has a **version card** at the top, in the classic Overview and in Home of the new layout. It says which version is installed, when it was built and whether it is the MSI or the exe, for example "Installed: 3.1.0 (MSI), 17 December 2026". Next to it is the answer of the update check:
+The Start page has a **version card** at the top, in the classic Overview and in Home of the new layout. It says which version is installed, when it was built and whether it is the MSI or the exe, for example "Installed: 3.1.1 (MSI), 17 December 2026". Next to it is the answer of the update check:
 
 | The card says | When | Buttons |
 |---|---|---|

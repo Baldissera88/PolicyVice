@@ -1,6 +1,6 @@
 # Testing PolicyVice on a real device
 
-This checklist is for PolicyVice 3.1.0. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
+This checklist is for PolicyVice 3.1.1. It compares what PolicyVice shows with Windows' own tools and with the Intune admin center on a real device. Use an Intune-enrolled Windows 11 PC, ideally one that also gets Group Policy, and a work account that can read Intune (for example Intune read-only operator).
 
 Everything PolicyVice does on the device is read-only, except **Sync**, which starts Windows' own MDM sync task. The Intune sign-in is read-only too: it asks for four read permissions and changes nothing in Intune. Parts 1 to 9 are the device itself and were the same in 0.3.x. Parts 10 to 15 are new in 2.0.0, and parts 18 to 24 are new in 2.1.0. The browser sign-in checks at the end of part 10 are new in 2.2.0. Parts 25 and 26, the Devices tab and Connect to a PC, are new in 2.3.0. Parts 27 to 33, the new layout, updates, usage data, Collect diagnostics, the Vice tools, a lost connection and Settings, are new in 3.0.0. Part 34, the version card on the Start page, is new in 3.1.0.
 
@@ -391,7 +391,7 @@ Use an MSI install and a copy of the exe, so you see both. A newer published rel
 
 **The card**
 
-- [ ] The classic Overview has a card at the top with "Installed: 3.1.0 (MSI), 17 December 2026". The version and date are those of About. It says **exe** for a copy that was not installed with the MSI.
+- [ ] The classic Overview has a card at the top with "Installed: 3.1.1 (MSI), 17 December 2026". The version and date are those of About. It says **exe** for a copy that was not installed with the MSI.
 - [ ] The new layout has the same card at the top of Home, with the same words. Switch layout with **Try the new layout**: the card stays and keeps its answer, and no new check starts.
 - [ ] The card is readable in all four themes, at 125 % scale and in a narrow window (the buttons then sit under the text).
 

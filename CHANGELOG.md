@@ -6,7 +6,8 @@ All versions of PolicyVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.1.0** (latest) | A version card on the Start page, in both layouts, with the installed version and the answer of an update check that runs every time PolicyVice opens | Run the MSI, or select Install in the banner when PolicyVice says a new version is out. It replaces every earlier version |
+| **3.1.1** (latest) | The version card is now the same as in every Vice app: the installed version and the update state on the Start page, checked every time PolicyVice opens, with Check now always on the card | Run the MSI, or select Install in the banner when PolicyVice says a new version is out. It replaces every earlier version |
+| 3.1.0 | A version card on the Start page, in both layouts, with the installed version and the answer of an update check that runs every time PolicyVice opens | |
 | 3.0.0 | An optional new layout with a sidebar, Home, Reports and a command palette, one update window that shows each step, What's new after an update, anonymous usage data that is off until you turn it on, Vice tools, and Collect diagnostics | |
 | 2.3.0 | A Devices tab with every device in Intune, and Connect to a PC over the network | |
 | 2.2.0 | Sign in with your browser (single sign-on), with a code as the fallback, and the SignInMethod policy | |
@@ -20,6 +21,28 @@ All versions of PolicyVice, newest first.
 | 0.1.0 | First version: settings with their source, findings, Watch, snapshots, compare, reports and the demo | |
 
 ![PolicyVice in the new layout](docs/images/policyvice-new-home.png)
+
+## PolicyVice 3.1.1
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{7B9BB6A1-3B1D-4737-AE4D-3935C5A99313}` |
+| Upgrade code | `{3C84D289-D136-4103-B7CB-9E978F088172}` (unchanged) |
+| Files | `PolicyVice.msi`, `PolicyVice.exe`, `SHA256SUMS.txt` |
+
+PolicyVice 3.1.1 makes the version card the same as in every Vice app. The Start page shows the installed version and the update state, and the check runs every time PolicyVice opens.
+
+### Version and updates on the Start page
+
+- The version card on the Start page now uses the same shared part as the other Vice tools, in both layouts: "Installed: <version> (MSI or exe), <build date>" and the answer of the update check, with Check now always on the card.
+- The words are the same everywhere: "Checking for updates…", "Up to date, checked at 08:41", "<version> is ready" with Update and What's new, "GitHub could not be reached" with Check again, "Update check is off" and "Updates are managed by your organization".
+- PolicyVice checks for updates right after the window opens, also when an earlier check was recent, and then every 6 hours. Only one check runs at a time.
+- A release whose files are not attached yet shows as ready. Update looks at the release again, installs it when the files are there, and says so when it is still being published.
+- Check now on the card also works when Check for updates is turned off in Settings. The policy DisableUpdateCheck and the quiet places (SYSTEM, Windows PE, setup, task sequence) still stop it.
+- With the policy DisableUpdateInstall the card says the version is ready and that updates are managed by your organization, with What's new and no Update.
+- New option for pictures: --update uptodate, available, noinstall, checking, failed, off or managed.
 
 ## PolicyVice 3.1.0
 
