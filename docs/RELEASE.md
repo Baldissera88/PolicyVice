@@ -98,7 +98,8 @@ S policyvice-new-narrow --theme dark $N --page home --size 900x700
 S policyvice-new-scale $V $N --scale 125 --page home --size 1600x1080
 
 # The version card of 3.1.0, cropped to the top of the window afterwards
-for st in checking uptodate ready unreachable managed; do S policyvice-version-$st $V --page version-$st --size 1100x330; done
+for st in checking uptodate available failed managed; do S policyvice-version-$st $V --update $st --size 1100x330; done
+# (the pictures are named policyvice-version-ready for available and policyvice-version-unreachable for failed)
 
 # Windows of 3.0
 S policyvice-update $V --page update --size 900x620
@@ -131,7 +132,8 @@ PY
 - `--shot <file>` saves a picture of the window or the page and closes. A run with `--shot` saves nothing to the registry, makes no update check, sends no usage data and asks no question.
 - `--size WxH` sets the size, `--theme <name>` the theme, `--tab <name or number>` the tab (`devices` with `--select <device>` picks and reads that device), and `--select` picks a setting or a profile on the tab, or a subject or a text on a page.
 - `--layout new` shows the new layout. In it `--page` takes a page of the sidebar: `home`, `policies`, `intune`, `events`, `thispc`, `devices` or `reports`, with `--tab` for the tab of that page. `--fold` folds the sidebar, `--range 24h|3d|7d|30d|90d` sets the time range, and `--scale 125` draws the window as Windows does at 125 %. `--offline` shows the lost connection bar.
-- `--page` for a window: `about`, `settings` (with `--select <subject>`: `general`, `appearance`, `reading`, `names`, `updates`, `logvice` (Vice tools), `data` or `needs`; in the new layout it is the Settings page of the window), `lookup` (with `--select <query>`), `palette` (the Ctrl+K box, with `--select <text to type>`), `account`, `connect` (with `--select progress` or `--select error`), `help`, `help-problem`, `help-feature`, `help-author`, `version-checking`, `version-uptodate`, `version-ready`, `version-unreachable`, `version-publishing`, `version-managed` and `version-off` (the version card of the Start page in that state, also with `--layout new`), `update` (a made-up newer release), `whatsnew`, `collect` (a made-up run, with `--select running` half way), `usage-ask` (the question), `usage` (What is sent), and the Vice tools windows `tool-get`, `tool-progress`, `tool-failed`, `tool-pe`, `tool-deploying` and `trackvice-get`.
+- `--page` for a window: `about`, `settings` (with `--select <subject>`: `general`, `appearance`, `reading`, `names`, `updates`, `logvice` (Vice tools), `data` or `needs`; in the new layout it is the Settings page of the window), `lookup` (with `--select <query>`), `palette` (the Ctrl+K box, with `--select <text to type>`), `account`, `connect` (with `--select progress` or `--select error`), `help`, `help-problem`, `help-feature`, `help-author`, `update` (a made-up newer release), `whatsnew`, `collect` (a made-up run, with `--select running` half way), `usage-ask` (the question), `usage` (What is sent), and the Vice tools windows `tool-get`, `tool-progress`, `tool-failed`, `tool-pe`, `tool-deploying` and `trackvice-get`.
+- `--update <state>` sets the version card of the Start page, in both layouts: `uptodate` (the default, checked at 08:41), `available`, `noinstall` (available, installs managed by the organization), `checking`, `failed`, `off` or `managed`. A picture never asks GitHub.
 - `--computer <name>` opens the demo on a remote PC, with the banner. `--signedout` shows the demo as if nobody had signed in.
 
 ## Before a release: checklist

@@ -474,10 +474,10 @@ The Start page has a **version card** at the top, in the classic Overview and in
 | Checking for updates… | A check is running | **Check now** is off until it is done |
 | Up to date, checked at 08:41 | The installed version is the latest published release | **Check now** |
 | 3.2.0 is ready | A newer release is published | **Update**, **What's new**, **Check now** |
-| 3.2.0 is being published | The release is out, but its files are not attached yet | **Check again** |
 | GitHub could not be reached | No answer, for example without internet | **Check again** |
-| Updates are managed by your organization | The policy `DisableUpdateCheck` is on | **Check now** |
-| Not checking for updates, and why | The check is off in Settings, or this is Windows PE, SYSTEM, setup or a task sequence | **Check now** |
+| Updates are managed by your organization | The policy `DisableUpdateCheck` is on | **Check now** is off |
+| Update check is off | The setting Check for updates is off | **Check now** still asks |
+| No update check in Windows PE (or SYSTEM, setup, a task sequence), and why | No check is made here | **Check now** is off |
 
 ![The version card when a new version is ready](docs/images/policyvice-version-ready.png)
 
@@ -485,9 +485,9 @@ The Start page has a **version card** at the top, in the classic Overview and in
 |---|---|---|
 | ![The version card while it checks](docs/images/policyvice-version-checking.png) | ![The version card when GitHub could not be reached](docs/images/policyvice-version-unreachable.png) | ![The version card when the policy manages updates](docs/images/policyvice-version-managed.png) |
 
-PolicyVice asks GitHub for the latest release **every time it opens**: right after the window is shown, in the background, so the start is not slower. It does this also when the last check was a minute ago. While it stays open it checks again every 6 hours. A release whose files are not attached yet is not offered: PolicyVice says it is being published. Pre-releases and drafts are not offered. Nothing about you or the device is sent: it is one request for the latest release of `Baldissera88/PolicyVice`, like a browser would make. `PolicyVice.exe /checkupdate` does the same from the command line.
+PolicyVice asks GitHub for the latest release **every time it opens**: right after the window is shown, in the background, so the start is not slower. It does this also when the last check was a minute ago. While it stays open it checks again every 6 hours. A release whose files are not attached yet shows as ready; **Update** looks at it again and says when it is still being published. Pre-releases and drafts are not offered. Nothing about you or the device is sent: it is one request for the latest release of `Baldissera88/PolicyVice`, like a browser would make. `PolicyVice.exe /checkupdate` does the same from the command line.
 
-**Update** looks up the latest release again, so a release whose files were attached after it was published still installs, and then shows the release notes and the release page, and **Install** when it can. **What's new** on the card shows the notes of the release that is ready.
+**Update** looks up the latest release again, so a release whose files were attached after it was published still installs, and then shows the release notes and the release page, and **Install** when it can. When the policy `DisableUpdateInstall` is on, the card says the version is ready and that updates are managed by your organization, with **What's new** and no **Update**. **What's new** on the card shows the notes of the release that is ready.
 
 ![The update window with made-up release notes](docs/images/policyvice-update.png)
 
@@ -733,7 +733,8 @@ PolicyVice is plain C# 5 and Windows Forms on .NET Framework 4.5, with no NuGet 
 | `src/NetSafety.cs`, `src/SafeIo.cs` | Rules for calls that carry a token, throttling, and safe saving and loading of files |
 | `src/Changelog.cs`, `src/Timing.cs` | What's new from the built-in change log, and `--timing` |
 | `src/Updater.cs`, `src/Feedback.cs`, `src/Governance.cs` | Updates, Help messages, and the policy values |
-| `src/VersionStatus.cs`, `src/Ui.VersionCard.cs` | The version card of the Start page: the states and texts (no window code), and the card that draws them |
+| `src/VersionCard.cs`, `src/Ui.VersionCard.cs` | The version card of the Start page, the same files in every Vice tool: the model and texts (no window code), and the card that draws them |
+| `src/VersionHost.cs`, `src/Ui.VersionHost.cs` | PolicyVice's side of the card: the updater's answers in its words, what Update installs, the pictures, and the window part |
 | `src/ToolGet.cs`, `src/ToolLink.cs`, `src/LogViceLink.cs` | Finds, downloads and opens LogVice and TrackVice |
 | `src/ShellModel.cs`, `src/ViewState.cs`, `src/LayoutChoice.cs`, `src/StartExtras.cs` | The pages, keys, time range and layout of the new layout, and the options of the window |
 | `src/Usage.cs`, `src/UpdateGate.cs` | Usage data (counts, messages, the store) and the places where PolicyVice stays quiet |

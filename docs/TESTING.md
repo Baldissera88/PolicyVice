@@ -259,7 +259,7 @@ Remove-Item -Path 'HKLM:\SOFTWARE\Policies\PolicyViceTest' -Recurse
 ## 22. Updates, What's new and Ctrl+K
 
 - [ ] PolicyVice checks GitHub every time it opens, right after the window is shown, and again after 6 hours with the window open (see part 34).
-- [ ] A release that is published but has no files yet is not offered: the message says it is being published.
+- [ ] A release that is published but has no files yet is not installed: the status bar says it is being published.
 - [ ] **Settings > Updates > What's new** shows the newest three versions from the change log, with the running one marked. **Show all** shows the rest, and the button then says **Show fewer**. It works without a network.
 - [ ] **Ctrl+K** opens the box. Type `sync`, `defender`, the name of a profile, an app, an event and a Settings page. Each finds its row. Up and Down move, **Enter** does it, **Esc** closes. A setting on the device opens in the Settings tab, a profile on the Intune profiles tab, a catalog entry in Look up a setting, and an action runs (Refresh, Sync, Sign in, Copy for ticket, Export).
 
@@ -406,10 +406,10 @@ Use an MSI install and a copy of the exe, so you see both. A newer published rel
 
 - [ ] Up to date: "Up to date, checked at HH:mm", with the local time of the check, and **Check now**.
 - [ ] Ready: with a newer published release the card says "X.Y.Z is ready" with **Update**, **What's new** and **Check now**. **What's new** shows the notes of that release.
-- [ ] Being published: a release without files (take them away from a test release) says "is being published" with **Check again**, and no Update.
+- [ ] Being published: a release without files (take them away from a test release) says "X.Y.Z is ready" with **Update**. Pressing **Update** says in the status bar that it is still being published, and installs nothing.
 - [ ] Not reached: turn off the network, or block `api.github.com`. The card says "GitHub could not be reached" with **Check again**. Turn the network on and press it: the card gets an answer.
-- [ ] Managed: with `DisableUpdateCheck` = 1 the card says "Updates are managed by your organization", has only **Check now**, and **Check now** asks nobody.
-- [ ] Off: with Settings > Updates > Check for updates turned off, the card says that nothing is checked and why, and **Check now** does not ask GitHub.
+- [ ] Managed: with `DisableUpdateCheck` = 1 the card says "Updates are managed by your organization", has **Check now** switched off, and nobody is asked.
+- [ ] Off: with Settings > Updates > Check for updates turned off, the card says "Update check is off", and **Check now** still asks GitHub.
 - [ ] A pre-release or a draft is never offered as Ready.
 
 **Update looks again**
@@ -419,10 +419,10 @@ Use an MSI install and a copy of the exe, so you see both. A newer published rel
 
 **Policies and quiet places**
 
-- [ ] `DisableUpdateInstall` = 1: the card says X.Y.Z is ready and that installing is off, with **What's new** and no **Update**.
+- [ ] `DisableUpdateInstall` = 1: the card says X.Y.Z is ready and "Updates are managed by your organization.", with **What's new** and no **Update**.
 - [ ] `DisableUpdateCheck` = 1: nothing is asked from GitHub at any time (watch the network), the banner never appears.
 - [ ] No check, and the card says why where it can: as SYSTEM (`psexec -s`), in Windows PE, during Windows setup, while a task sequence runs. On the command line (`/snapshot`, `/report`, `/csv`) there is no window and no request.
-- [ ] `PolicyVice.exe --demo` and a `--shot` run show a made-up state and make no request. `--page version-checking`, `version-uptodate`, `version-ready`, `version-unreachable`, `version-publishing`, `version-managed` and `version-off` each show their state, also with `--layout new`.
+- [ ] `PolicyVice.exe --demo` and a `--shot` run show a made-up state and make no request. `--update checking`, `uptodate`, `available`, `noinstall`, `failed`, `off` and `managed` each show their state, also with `--layout new --page home`.
 
 ## What to send back
 
